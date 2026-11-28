@@ -558,21 +558,25 @@ export default function CentralHero({
     start: "now",
     delay: 200,
     distance: 8,
+    disabled: skipReveal,
   });
   const tickerRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 240,
     distance: 8,
+    disabled: skipReveal,
   });
   const basedInRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 280,
     distance: 8,
+    disabled: skipReveal,
   });
   const seeMoreRef = useRiseIn<HTMLButtonElement>({
     start: "now",
     delay: 390,
     distance: 8,
+    disabled: skipReveal,
   });
   // The first expanded line owns the Universidad Latina pencil word, so it
   // rises as a block when the panel opens instead of being split.
@@ -580,21 +584,25 @@ export default function CentralHero({
     start: "view",
     distance: 10,
     duration: 700,
+    disabled: skipReveal,
   });
   const lifeRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 430,
     distance: 10,
+    disabled: skipReveal,
   });
   const githubRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 470,
     distance: 10,
+    disabled: skipReveal,
   });
   const contactRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 510,
     distance: 10,
+    disabled: skipReveal,
   });
   const ctaRef = useRiseIn<HTMLElement>({
     start: "now",
@@ -602,6 +610,7 @@ export default function CentralHero({
     distance: 12,
     selector: "a",
     stagger: 70,
+    disabled: skipReveal,
   });
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
