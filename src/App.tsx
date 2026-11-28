@@ -188,8 +188,12 @@ export default function App() {
       targetY = parseInt(savedLangScroll, 10) || 0;
       sessionStorage.removeItem("portfolio_lang_scroll");
       shouldRestore = true;
-    } else if (navigationType === "POP") {
-      // Back/forward (including "Back" from a project detail): restore the
+    } else if (
+      navigationType === "POP" ||
+      ((pathname === "/" || pathname === "/es") &&
+        readRememberedScroll(pathname) !== null)
+    ) {
+      // Back/forward or returning to Home from a project detail: restore the
       // position we had on that page, not the top of it.
       targetY =
         readRememberedScroll(pathname) ??

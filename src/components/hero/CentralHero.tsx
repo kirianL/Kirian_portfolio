@@ -470,6 +470,8 @@ function BioLine({ text }: { text: string }) {
   return <p ref={ref}>{text}</p>;
 }
 
+let heroRevealedOnce = false;
+
 export default function CentralHero({
   lang,
   name,
@@ -520,6 +522,11 @@ export default function CentralHero({
   const [gameIconColor, setGameIconColor] = useState("#ff4655");
   const [bioOpen, setBioOpen] = useState(false);
 
+  const skipReveal = React.useMemo(() => heroRevealedOnce, []);
+  React.useEffect(() => {
+    heroRevealedOnce = true;
+  }, []);
+
   // Entry choreography: the name and the opening bio line are split into the
   // lines the browser painted; everything interactive rises as a block. The
   // delays are the order the eye is meant to travel down the column.
@@ -530,6 +537,7 @@ export default function CentralHero({
     delay: 40,
     stagger: 55,
     duration: 760,
+    disabled: skipReveal,
   });
   // The opening line ends in the company link, and kugiri restores a block by
   // replacing its markup, so this one rises whole instead of being split.
@@ -538,11 +546,13 @@ export default function CentralHero({
     delay: 330,
     distance: 12,
     duration: 720,
+    disabled: skipReveal,
   });
   const topBarRef = useRiseIn<HTMLDivElement>({
     start: "now",
     distance: 8,
     selector: "a",
+    disabled: skipReveal,
   });
   const pronunciationRef = useRiseIn<HTMLSpanElement>({
     start: "now",
