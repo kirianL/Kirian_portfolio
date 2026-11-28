@@ -4,6 +4,7 @@ import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import CentralHero from "@/components/hero/CentralHero";
 import SelectedWorkCarousel from "@/components/home/SelectedWorkCarousel";
 import WorkHistorySection from "@/components/home/WorkHistorySection";
+import OpenSourceSection from "@/components/home/OpenSourceSection";
 import { dictionaries } from "@/data/data";
 import { professionalServiceSchema } from "@/lib/seo";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
@@ -120,6 +121,9 @@ export default function HomePage({ lang }: HomePageProps) {
 
       {/* Third Section: compact Work history */}
       <WorkHistorySection lang={lang} />
+
+      {/* Fourth Section: Open Source */}
+      <OpenSourceSection lang={lang} />
     </main>
   );
 }

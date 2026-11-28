@@ -1102,7 +1102,7 @@ export default function CentralHero({
             className={getPencilWordClasses(
               "life",
               handlers,
-              "!cursor-help text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200",
+              "!cursor-help text-[#d1c5ad] hover:text-[#ede3ce] transition-colors duration-200",
             )}
           >
             {lifeLine.word}
@@ -1155,7 +1155,7 @@ export default function CentralHero({
             className={getPencilWordClasses(
               "github",
               handlers,
-              "text-[#f5f5f5] hover:text-[#f5f5f5] transition-colors duration-200",
+              "text-[#d1c5ad] hover:text-[#ede3ce] transition-colors duration-200",
             )}
           >
             {githubLine.linkLabel}
