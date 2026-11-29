@@ -129,7 +129,7 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
             aspect={16 / 10}
             className="work-thumb-reveal work-shared-image"
             prime={isFlightTarget}
-            fetchPriority={index < 3 ? "high" : "auto"}
+            fetchPriority="high"
             dominantColor={workImageColor(coverSrc)}
           />
           <span
@@ -224,10 +224,10 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
   const showSpanishWork = isEs;
 
   useEffect(() => {
-    WORK_ITEMS.forEach((item, index) => {
+    WORK_ITEMS.forEach((item) => {
       warmImage(
         showSpanishWork ? item.imageEs : item.imageEn,
-        index < 3 ? "high" : "low",
+        "high",
       );
     });
   }, [showSpanishWork]);
