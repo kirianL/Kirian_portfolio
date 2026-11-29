@@ -365,7 +365,7 @@ html.lenis body {
 }
 
 ::view-transition-new(root) {
-  animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both vtFadeIn;
+  animation: 380ms cubic-bezier(0.22, 1, 0.36, 1) both vtFadeIn;
   mix-blend-mode: normal;
 }
 
