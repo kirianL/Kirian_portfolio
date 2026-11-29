@@ -2246,7 +2246,7 @@ main[class*="bg-[#0a0a0a]"] ::selection {
   }
   .work-detail__hero {
     view-transition-name: none !important;
-    transition: opacity 220ms ease-out !important;
+    transition: none !important;
     transform: none !important;
     opacity: 1 !important;
   }
