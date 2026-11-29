@@ -424,7 +424,7 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`work-carousel-track flex items-start gap-5 overflow-x-auto pb-2 ${
+        className={`work-carousel-track flex items-start gap-5 overflow-x-auto overflow-y-hidden touch-pan-x overscroll-x-contain pb-2 ${
           isDragging ? "cursor-grabbing select-none" : "cursor-grab"
         }`}
       >
