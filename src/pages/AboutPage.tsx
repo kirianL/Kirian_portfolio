@@ -183,11 +183,12 @@ export default function AboutPage({ lang }: AboutPageProps) {
 
         <div className="border-t border-white/[0.07] pt-14 sm:pt-16 flex flex-col gap-16 sm:gap-20">
           {/* Row 2: Campus & Graduation + Path */}
-          <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-            <div className="relative flex items-center justify-center md:justify-end min-h-[200px] order-2 md:order-1">
-              <div className="relative w-[260px] h-[210px] sm:w-[225px] sm:h-[175px]">
-                {renderPolaroid(0, -5, "absolute left-0 top-1 w-[140px] sm:w-[124px] z-10")}
-                {renderPolaroid(1, 4.5, "absolute right-0 top-5 w-[140px] sm:w-[124px] z-20")}
+          <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
+            {/* Photos - shown below text on mobile, left on desktop */}
+            <div className="relative flex items-center justify-center md:justify-end min-h-[180px] md:min-h-[200px] order-2 md:order-1">
+              <div className="relative w-[220px] h-[170px] sm:w-[260px] sm:h-[210px] md:w-[225px] md:h-[175px]">
+                {renderPolaroid(0, -5, "absolute left-0 top-1 w-[110px] sm:w-[140px] md:w-[124px] z-10")}
+                {renderPolaroid(1, 4.5, "absolute right-0 top-5 w-[110px] sm:w-[140px] md:w-[124px] z-20")}
               </div>
             </div>
 
@@ -260,15 +261,27 @@ export default function AboutPage({ lang }: AboutPageProps) {
                   </>
                 )}
               </p>
+              <p className="mt-3 font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+                {isEs ? (
+                  <>
+                    Trabajo a lo largo de todo el stack: desde el diseño de sistemas backend y modelos de datos hasta la creación de interfaces responsivas y el perfeccionamiento de las interacciones con el usuario. Me interesa especialmente la intersección entre la ingeniería de software y el diseño de producto.
+                  </>
+                ) : (
+                  <>
+                    I work across the stack, from designing backend systems and data models to building responsive interfaces and refining user interactions. I'm especially interested in the intersection of software engineering and product design: not just making things work, but making them work well.
+                  </>
+                )}
+              </p>
             </div>
           </section>
 
           {/* Row 3: Dog & Limón + Outside of work */}
-          <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-            <div className="relative flex items-center justify-center md:justify-end min-h-[210px] order-2 md:order-1">
-              <div className="relative w-[260px] h-[215px] sm:w-[225px] sm:h-[180px]">
-                {renderPolaroid(2, -4.5, "absolute left-0 top-0 w-[140px] sm:w-[124px] z-10")}
-                {renderPolaroid(3, 5, "absolute right-0 top-6 w-[140px] sm:w-[124px] z-20")}
+          <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
+            {/* Photos - shown below text on mobile, left on desktop */}
+            <div className="relative flex items-center justify-center md:justify-end min-h-[190px] order-2 md:order-1">
+              <div className="relative w-[220px] h-[180px] sm:w-[260px] sm:h-[215px] md:w-[225px] md:h-[180px]">
+                {renderPolaroid(2, -4.5, "absolute left-0 top-0 w-[110px] sm:w-[140px] md:w-[124px] z-10")}
+                {renderPolaroid(3, 5, "absolute right-0 top-6 w-[110px] sm:w-[140px] md:w-[124px] z-20")}
               </div>
             </div>
 
@@ -315,6 +328,32 @@ export default function AboutPage({ lang }: AboutPageProps) {
                   </>
                 )}
               </ul>
+
+              {/* Extra personal content */}
+              <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-col gap-3">
+                <p className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+                  {isEs ? (
+                    <>
+                      Fuera del código también me interesan los libros, la música y la comida caribeña. Me gusta entender cómo funcionan las cosas por dentro, ya sea un framework, un motor de base de datos o un instrumento musical. Cuando no estoy programando, probablemente estoy cocinando algo con coco o caminando con mi perro.
+                    </>
+                  ) : (
+                    <>
+                      Outside of code I'm also into books, music, and Caribbean food. I like understanding how things work under the hood, whether it's a framework, a database engine, or a musical instrument. When I'm not coding, I'm probably cooking something with coconut or walking my dog.
+                    </>
+                  )}
+                </p>
+                <p className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+                  {isEs ? (
+                    <>
+                      Me mudé a Guápiles en 2023 porque quería estar más cerca de la universidad y de las oportunidades que estaba construyendo. Fue la primera vez que armé una rutina lejos de casa y aprendí a sostener proyectos largos por mi cuenta. Esa experiencia cambió mi forma de ver el trabajo y la vida.
+                    </>
+                  ) : (
+                    <>
+                      I moved to Guápiles in 2023 because I wanted to be closer to the university and the opportunities I was building. It was the first time I built a routine away from home and learned to carry long projects on my own. That experience changed how I see work and life.
+                    </>
+                  )}
+                </p>
+              </div>
 
               <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-wrap items-center gap-1.5 font-hero-sans text-[14.5px] text-[#f5f5f5b8]">
                 <span>{isEs ? "Escríbeme a" : "Reach out to me at"}</span>
