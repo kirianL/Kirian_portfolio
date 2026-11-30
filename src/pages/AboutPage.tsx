@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AboutPolaroid, { type AboutPhotoView } from "@/components/about/AboutPolaroid";
 import InteractiveIdCard from "@/components/about/InteractiveIdCard";
 import RotatingContact from "@/components/hero/RotatingContact";
 import { ABOUT_GALLERY, ABOUT_PHOTOS } from "@/data/aboutPhotos";
 import { dictionaries } from "@/data/data";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
-import { isTouchPrimary } from "@/lib/viewTransition";
+import { isReturningFlight, isTouchPrimary } from "@/lib/viewTransition";
 
 interface AboutPageProps {
   lang: "en" | "es";
@@ -26,6 +27,12 @@ const inlineLinkClass =
 
 const GALLERY_IDS = ABOUT_GALLERY.filter((id) => id !== "portrait");
 
+/**
+ * About owns its entrance the same way Labs does: the first visit of the
+ * session plays the staggered reveal, coming back later lands at rest.
+ */
+let aboutRevealedOnce = false;
+
 export default function AboutPage({ lang }: AboutPageProps) {
   const isEs = lang === "es";
   const data = dictionaries[isEs ? "ES" : "EN"];
@@ -43,6 +50,130 @@ export default function AboutPage({ lang }: AboutPageProps) {
   });
 
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+
+  // Same choreography as Labs and the home hero: the card, title and bio rise
+  // in the order the eye travels down the column. Sections below the fold wait
+  // for the viewport instead of playing before they are seen.
+  const skipReveal = useMemo(() => aboutRevealedOnce || isReturningFlight(), []);
+  useEffect(() => {
+    aboutRevealedOnce = true;
+  }, []);
+
+  const idCardRef = useRiseIn<HTMLDivElement>({
+    start: "now",
+    delay: 40,
+    distance: 14,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const titleRef = useLineReveal<HTMLHeadingElement>({
+    unit: "words",
+    mask: true,
+    start: "now",
+    delay: 200,
+    stagger: 55,
+    duration: 760,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const bioRef = useRiseIn<HTMLParagraphElement>({
+    start: "now",
+    delay: 430,
+    distance: 10,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+
+  const journeyPhotosRef = useRiseIn<HTMLDivElement>({
+    start: "view",
+    selector: "figure",
+    stagger: 90,
+    distance: 14,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const journeyTitleRef = useLineReveal<HTMLHeadingElement>({
+    unit: "words",
+    mask: true,
+    start: "view",
+    delay: 60,
+    stagger: 55,
+    duration: 760,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const journeyBioRef = useLineReveal<HTMLParagraphElement>({
+    start: "view",
+    delay: 140,
+    stagger: 55,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const journeyPathRef = useLineReveal<HTMLParagraphElement>({
+    start: "view",
+    delay: 200,
+    stagger: 55,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+
+  const outsidePhotosRef = useRiseIn<HTMLDivElement>({
+    start: "view",
+    selector: "figure",
+    stagger: 90,
+    distance: 14,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const outsideTitleRef = useLineReveal<HTMLHeadingElement>({
+    unit: "words",
+    mask: true,
+    start: "view",
+    delay: 60,
+    stagger: 55,
+    duration: 760,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const outsideListRef = useRiseIn<HTMLUListElement>({
+    start: "view",
+    selector: "li",
+    stagger: 75,
+    distance: 10,
+    duration: 700,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const outsideExtra1Ref = useLineReveal<HTMLParagraphElement>({
+    start: "view",
+    delay: 140,
+    stagger: 55,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const outsideExtra2Ref = useLineReveal<HTMLParagraphElement>({
+    start: "view",
+    delay: 200,
+    stagger: 55,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const contactRef = useRiseIn<HTMLDivElement>({
+    start: "view",
+    delay: 240,
+    distance: 8,
+    duration: 700,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
 
   const photos: AboutPhotoView[] = GALLERY_IDS.map((id) => {
     const item = ABOUT_PHOTOS[id];
@@ -165,13 +296,21 @@ export default function AboutPage({ lang }: AboutPageProps) {
       >
         {/* Hero: Interactive Holographic ID Card + Intro */}
         <section className="flex flex-col items-center text-center">
-          <InteractiveIdCard lang={lang} />
+          <div ref={idCardRef} className="w-full">
+            <InteractiveIdCard lang={lang} />
+          </div>
 
-          <h1 className="mt-8 font-hero-serif text-[30px] sm:text-[36px] tracking-[0.01em] leading-[1.08] text-[#f5f5f5] select-none">
+          <h1
+            ref={titleRef}
+            className="mt-8 font-hero-serif text-[30px] sm:text-[36px] tracking-[0.01em] leading-[1.08] text-[#f5f5f5] select-none"
+          >
             {isEs ? "Hola, soy Kirian." : "Hi, I'm Kirian."}
           </h1>
 
-          <p className="mt-3 font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.68] text-[#f5f5f5a8] text-pretty">
+          <p
+            ref={bioRef}
+            className="mt-3 font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.68] text-[#f5f5f5a8] text-pretty"
+          >
             {isEs ? (
               <>
                 Soy un <strong className="font-medium text-[#f5f5f5]">ingeniero de software</strong> de Limón, Costa Rica. Desde 2023 vivo en Guápiles, donde diseño y construyo productos digitales de punta a punta.
@@ -189,17 +328,26 @@ export default function AboutPage({ lang }: AboutPageProps) {
           <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-6 md:gap-12 items-stretch md:items-center">
             {/* Photos - clean 2-col grid on mobile, overlapping stack on desktop */}
             <div className="order-2 md:order-1 w-full md:flex md:items-center md:justify-end">
-              <div className="grid grid-cols-2 gap-3.5 items-center w-full md:block md:relative md:w-[225px] md:h-[175px]">
+              <div
+                ref={journeyPhotosRef}
+                className="grid grid-cols-2 gap-3.5 items-center w-full md:block md:relative md:w-[225px] md:h-[175px]"
+              >
                 {renderPolaroid(0, -5, "w-full md:w-[124px] md:absolute md:left-0 md:top-1 md:z-10")}
                 {renderPolaroid(1, 4.5, "w-full md:w-[124px] md:absolute md:right-0 md:top-5 md:z-20")}
               </div>
             </div>
 
             <div className="flex flex-col order-1 md:order-2">
-              <h2 className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-2.5 tracking-[-0.01em]">
+              <h2
+                ref={journeyTitleRef}
+                className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-2.5 tracking-[-0.01em]"
+              >
                 {isEs ? "Trayectoria:" : "My Journey:"}
               </h2>
-              <p className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+              <p
+                ref={journeyBioRef}
+                className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty"
+              >
                 {isEs ? (
                   <>
                     Me gradué en Ingeniería en Sistemas en la{" "}
@@ -264,7 +412,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
                   </>
                 )}
               </p>
-              <p className="mt-3 font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+              <p
+                ref={journeyPathRef}
+                className="mt-3 font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty"
+              >
                 {isEs ? (
                   <>
                     Trabajo a lo largo de todo el stack: desde el diseño de sistemas backend y modelos de datos hasta la creación de interfaces responsivas y el perfeccionamiento de las interacciones con el usuario. Me interesa especialmente la intersección entre la ingeniería de software y el diseño de producto.
@@ -282,17 +433,26 @@ export default function AboutPage({ lang }: AboutPageProps) {
           <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-6 md:gap-12 items-stretch md:items-center">
             {/* Photos - clean 2-col grid on mobile, overlapping stack on desktop */}
             <div className="order-2 md:order-1 w-full md:flex md:items-center md:justify-end">
-              <div className="grid grid-cols-2 gap-3.5 items-center w-full md:block md:relative md:w-[225px] md:h-[180px]">
+              <div
+                ref={outsidePhotosRef}
+                className="grid grid-cols-2 gap-3.5 items-center w-full md:block md:relative md:w-[225px] md:h-[180px]"
+              >
                 {renderPolaroid(2, -4.5, "w-full md:w-[124px] md:absolute md:left-0 md:top-0 md:z-10")}
                 {renderPolaroid(3, 5, "w-full md:w-[124px] md:absolute md:right-0 md:top-6 md:z-20")}
               </div>
             </div>
 
             <div className="flex flex-col order-1 md:order-2">
-              <h2 className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-2.5 tracking-[-0.01em]">
+              <h2
+                ref={outsideTitleRef}
+                className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-2.5 tracking-[-0.01em]"
+              >
                 {isEs ? "Fuera del trabajo:" : "Outside of work:"}
               </h2>
-              <ul className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] flex flex-col gap-1.5 list-disc pl-4 marker:text-[#f5f5f540]">
+              <ul
+                ref={outsideListRef}
+                className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] flex flex-col gap-1.5 list-disc pl-4 marker:text-[#f5f5f540]"
+              >
                 {isEs ? (
                   <>
                     <li>Explorar tipografía, diseño de interacción y detalles que hacen que la web se sienta rápida.</li>
@@ -334,7 +494,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
 
               {/* Extra personal content */}
               <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-col gap-3">
-                <p className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+                <p
+                  ref={outsideExtra1Ref}
+                  className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty"
+                >
                   {isEs ? (
                     <>
                       Fuera del código también me interesan los libros, la música y la comida caribeña. Me gusta entender cómo funcionan las cosas por dentro, ya sea un framework, un motor de base de datos o un instrumento musical. Cuando no estoy programando, probablemente estoy cocinando algo con coco o caminando con mi perro.
@@ -345,7 +508,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
                     </>
                   )}
                 </p>
-                <p className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+                <p
+                  ref={outsideExtra2Ref}
+                  className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty"
+                >
                   {isEs ? (
                     <>
                       Me mudé a Guápiles en 2023 porque quería estar más cerca de la universidad y de las oportunidades que estaba construyendo. Fue la primera vez que armé una rutina lejos de casa y aprendí a sostener proyectos largos por mi cuenta. Esa experiencia cambió mi forma de ver el trabajo y la vida.
@@ -358,7 +524,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
                 </p>
               </div>
 
-              <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-wrap items-center gap-1.5 font-hero-sans text-[14.5px] text-[#f5f5f5b8]">
+              <div
+                ref={contactRef}
+                className="mt-6 pt-5 border-t border-white/[0.07] flex flex-wrap items-center gap-1.5 font-hero-sans text-[14.5px] text-[#f5f5f5b8]"
+              >
                 <span>{isEs ? "Escríbeme a" : "Reach out to me at"}</span>
                 <RotatingContact
                   lang={isEs ? "ES" : "EN"}
