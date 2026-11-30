@@ -7,7 +7,7 @@ import { dictionaries } from "@/data/data";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
-import { isReturningFlight, isTouchPrimary } from "@/lib/viewTransition";
+import { isTouchPrimary } from "@/lib/viewTransition";
 
 interface AboutPageProps {
   lang: "en" | "es";
@@ -54,7 +54,7 @@ export default function AboutPage({ lang }: AboutPageProps) {
   // Same choreography as Labs and the home hero: the card, title and bio rise
   // in the order the eye travels down the column. Sections below the fold wait
   // for the viewport instead of playing before they are seen.
-  const skipReveal = useMemo(() => aboutRevealedOnce || isReturningFlight(), []);
+  const skipReveal = useMemo(() => aboutRevealedOnce, []);
   useEffect(() => {
     aboutRevealedOnce = true;
   }, []);
