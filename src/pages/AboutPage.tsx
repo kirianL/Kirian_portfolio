@@ -6,6 +6,7 @@ import { ABOUT_GALLERY, ABOUT_PHOTOS } from "@/data/aboutPhotos";
 import { dictionaries } from "@/data/data";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { playSound } from "@/lib/sound";
+import { isTouchPrimary } from "@/lib/viewTransition";
 
 interface AboutPageProps {
   lang: "en" | "es";
@@ -90,7 +91,9 @@ export default function AboutPage({ lang }: AboutPageProps) {
     const body = document.body;
     const prev = body.style.overflow;
     const lenis = getLenis();
-    body.style.overflow = "hidden";
+    if (!isTouchPrimary()) {
+      body.style.overflow = "hidden";
+    }
     lenis?.stop?.();
     return () => {
       body.style.overflow = prev;
@@ -183,12 +186,12 @@ export default function AboutPage({ lang }: AboutPageProps) {
 
         <div className="border-t border-white/[0.07] pt-14 sm:pt-16 flex flex-col gap-16 sm:gap-20">
           {/* Row 2: Campus & Graduation + Path */}
-          <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-            {/* Photos - shown below text on mobile, left on desktop */}
-            <div className="relative flex items-center justify-center md:justify-end min-h-[200px] md:min-h-[200px] order-2 md:order-1">
-              <div className="relative w-[200px] h-[220px] sm:w-[260px] sm:h-[210px] md:w-[225px] md:h-[175px]">
-                {renderPolaroid(0, -5, "absolute left-2 top-0 w-[100px] sm:w-[140px] md:w-[124px] z-10")}
-                {renderPolaroid(1, 4.5, "absolute right-2 top-12 sm:top-5 w-[100px] sm:w-[140px] md:w-[124px] z-20")}
+          <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-6 md:gap-12 items-stretch md:items-center">
+            {/* Photos - clean 2-col grid on mobile, overlapping stack on desktop */}
+            <div className="order-2 md:order-1 w-full md:flex md:items-center md:justify-end">
+              <div className="grid grid-cols-2 gap-3.5 items-center w-full md:block md:relative md:w-[225px] md:h-[175px]">
+                {renderPolaroid(0, -5, "w-full md:w-[124px] md:absolute md:left-0 md:top-1 md:z-10")}
+                {renderPolaroid(1, 4.5, "w-full md:w-[124px] md:absolute md:right-0 md:top-5 md:z-20")}
               </div>
             </div>
 
@@ -276,12 +279,12 @@ export default function AboutPage({ lang }: AboutPageProps) {
           </section>
 
           {/* Row 3: Dog & Limón + Outside of work */}
-          <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-            {/* Photos - shown below text on mobile, left on desktop */}
-            <div className="relative flex items-center justify-center md:justify-end min-h-[200px] order-2 md:order-1">
-              <div className="relative w-[200px] h-[220px] sm:w-[260px] sm:h-[215px] md:w-[225px] md:h-[180px]">
-                {renderPolaroid(2, -4.5, "absolute left-2 top-0 w-[100px] sm:w-[140px] md:w-[124px] z-10")}
-                {renderPolaroid(3, 5, "absolute right-2 top-12 sm:top-6 w-[100px] sm:w-[140px] md:w-[124px] z-20")}
+          <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-6 md:gap-12 items-stretch md:items-center">
+            {/* Photos - clean 2-col grid on mobile, overlapping stack on desktop */}
+            <div className="order-2 md:order-1 w-full md:flex md:items-center md:justify-end">
+              <div className="grid grid-cols-2 gap-3.5 items-center w-full md:block md:relative md:w-[225px] md:h-[180px]">
+                {renderPolaroid(2, -4.5, "w-full md:w-[124px] md:absolute md:left-0 md:top-0 md:z-10")}
+                {renderPolaroid(3, 5, "w-full md:w-[124px] md:absolute md:right-0 md:top-6 md:z-20")}
               </div>
             </div>
 
