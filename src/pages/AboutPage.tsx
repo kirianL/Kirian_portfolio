@@ -1,6 +1,8 @@
-import * as React from "react";
-import CR from "country-flag-icons/react/3x2/CR";
+import { useCallback, useEffect, useState } from "react";
+import AboutPolaroid, { type AboutPhotoView } from "@/components/about/AboutPolaroid";
+import InteractiveIdCard from "@/components/about/InteractiveIdCard";
 import RotatingContact from "@/components/hero/RotatingContact";
+import { ABOUT_GALLERY, ABOUT_PHOTOS } from "@/data/aboutPhotos";
 import { dictionaries } from "@/data/data";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { playSound } from "@/lib/sound";
@@ -9,23 +11,92 @@ interface AboutPageProps {
   lang: "en" | "es";
 }
 
+interface LenisLike {
+  stop?: () => void;
+  start?: () => void;
+}
+
+function getLenis(): LenisLike | undefined {
+  return (window as unknown as { __lenis?: LenisLike }).__lenis;
+}
+
 const inlineLinkClass =
   "text-[#d1c5ad] hover:text-[#ede3ce] underline decoration-[#d1c5ad]/35 hover:decoration-[#ede3ce] underline-offset-4 transition-colors duration-200";
+
+const GALLERY_IDS = ABOUT_GALLERY.filter((id) => id !== "portrait");
 
 export default function AboutPage({ lang }: AboutPageProps) {
   const isEs = lang === "es";
   const data = dictionaries[isEs ? "ES" : "EN"];
+  const locale = isEs ? "es" : "en";
 
   useDocumentMeta({
     title: isEs
-      ? "Sobre mí | Kirian Luna — Ingeniero de Software"
-      : "About | Kirian Luna — Software Engineer",
+      ? "Sobre mí | Kirian Luna, Ingeniero de Software"
+      : "About | Kirian Luna, Software Engineer",
     description: isEs
-      ? "Soy Kirian Luna, ingeniero de software en Limón, Costa Rica. Construyo productos digitales con un enfoque en diseño reflexivo, arquitectura sólida y experiencia de usuario."
-      : "I'm Kirian Luna, a software engineer based in Limón, Costa Rica. I build digital products with a focus on thoughtful design, sound architecture, and user experience.",
+      ? "Kirian Luna, ingeniero de software de Limón, Costa Rica. Desde 2023 vive en Guápiles, donde estudia y construye productos digitales de punta a punta."
+      : "Kirian Luna, a software engineer from Limón, Costa Rica. Based in Guápiles since 2023, he studies and builds digital products end to end.",
     lang,
     pageType: "AboutPage",
   });
+
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+
+  const photos: AboutPhotoView[] = GALLERY_IDS.map((id) => {
+    const item = ABOUT_PHOTOS[id];
+    return {
+      ...item,
+      alt: item.alt[locale],
+      caption: item.caption[locale],
+    };
+  });
+
+  const handleOpenChange = useCallback((index: number, nextOpen: boolean) => {
+    if (nextOpen) {
+      setOpenIndex(index);
+      return;
+    }
+    setOpenIndex((curr) => (curr === index ? null : curr));
+  }, []);
+
+  const stepLightbox = useCallback(
+    (direction: -1 | 1) => {
+      setOpenIndex((curr) => {
+        if (curr === null || photos.length === 0) return curr;
+        return (curr + direction + photos.length) % photos.length;
+      });
+    },
+    [photos.length],
+  );
+
+  useEffect(() => {
+    if (openIndex === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stepLightbox(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stepLightbox(1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openIndex, stepLightbox]);
+
+  useEffect(() => {
+    if (openIndex === null) return;
+    const body = document.body;
+    const prev = body.style.overflow;
+    const lenis = getLenis();
+    body.style.overflow = "hidden";
+    lenis?.stop?.();
+    return () => {
+      body.style.overflow = prev;
+      lenis?.start?.();
+    };
+  }, [openIndex]);
 
   const handleCopyEmail = async (email: string): Promise<boolean> => {
     if (!email) return false;
@@ -62,289 +133,204 @@ export default function AboutPage({ lang }: AboutPageProps) {
     return copied;
   };
 
+  const renderPolaroid = (index: number, tilt: number, className: string) => (
+    <AboutPolaroid
+      key={photos[index].id}
+      photo={photos[index]}
+      index={index}
+      total={photos.length}
+      open={openIndex === index}
+      isEs={isEs}
+      prev={photos[(index - 1 + photos.length) % photos.length]}
+      next={photos[(index + 1) % photos.length]}
+      onOpenChange={handleOpenChange}
+      onStep={stepLightbox}
+      eager={false}
+      tilt={tilt}
+      className={className}
+    />
+  );
+
   return (
     <main
       id="main-content"
       className="relative z-10 w-full min-h-[100svh] bg-transparent text-[#f5f5f5] overflow-x-clip"
     >
-      {/* Top Hero Header anchored cleanly beneath persistent top bar */}
-      <section
-        className="hero-section relative w-full flex flex-col justify-start items-center"
-        style={{ paddingTop: "calc((var(--hero-scale, 1) - 1) * 82px)" }}
-      >
-        <div className="bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 pb-4 sm:pb-6 flex flex-col">
-          <div className="flex flex-col items-start">
-            <h1 className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]">
-              {isEs ? "Sobre mí" : "About"}
-            </h1>
-            <p className="mt-2 inline-flex items-center gap-1.5 font-hero-sans text-[13.5px] text-[#f5f5f59e]">
-              <CR
-                className="inline-block w-[16px] h-[11px] rounded-[2px] shrink-0 shadow-[0_0_0_1px_rgba(255,255,255,0.15)]"
-                aria-hidden="true"
-              />
-              <span>Limón, Costa Rica</span>
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Editorial Prose Column */}
       <div
-        className="work-col-header mx-auto px-6 sm:px-0 pb-24 sm:pb-32 flex flex-col gap-10"
-        style={{ paddingTop: "calc(16px + (var(--hero-scale, 1) - 1) * 84px)" }}
+        className="mx-auto w-full max-w-[760px] px-6 sm:px-8 pb-24 sm:pb-32 flex flex-col gap-16 sm:gap-20"
+        style={{ paddingTop: "calc(18px + (var(--hero-scale, 1) - 1) * 82px)" }}
       >
-        <div className="font-hero-sans text-[15px] sm:text-[15.5px] leading-[1.68] text-[#f5f5f5c2] flex flex-col gap-3.5 text-pretty">
-          {isEs ? (
-            <>
-              <p>
-                Soy Kirian Luna, ingeniero de software con base en Limón, Costa Rica. Construyo productos digitales con un enfoque en diseño reflexivo, arquitectura sólida y los detalles que hacen que el software se sienta intuitivo y natural de usar.
-              </p>
-              <p>
-                Trabajo a lo largo de todo el stack, desde el diseño de sistemas backend y modelos de datos hasta la creación de interfaces responsivas y el perfeccionamiento de las interacciones con el usuario. Me interesa la intersección entre la ingeniería de software y el diseño de producto: no solo hacer que las cosas funcionen, sino que funcionen bien.
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                I'm Kirian Luna, a software engineer based in Limón, Costa Rica. I build digital products with a focus on thoughtful design, sound architecture, and the details that make software feel effortless to use.
-              </p>
-              <p>
-                I work across the stack, from designing backend systems and data models to building responsive interfaces and refining user interactions. I'm interested in the intersection of software engineering and product design: not just making things work, but making them work well.
-              </p>
-            </>
-          )}
-        </div>
+        {/* Hero: Interactive Holographic ID Card + Intro */}
+        <section className="flex flex-col items-center text-center">
+          <InteractiveIdCard lang={lang} />
 
-        <section className="border-t border-white/[0.07] pt-8">
-          <h2 className="font-hero-sans text-[15.5px] font-medium text-[#f5f5f5] mb-3.5 tracking-[0.01em]">
-            {isEs ? "Trayectoria" : "Path"}
-          </h2>
-          <div className="font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.7] text-[#f5f5f5a8] flex flex-col gap-3.5 text-pretty">
+          <h1 className="mt-8 font-hero-serif text-[30px] sm:text-[36px] tracking-[0.01em] leading-[1.08] text-[#f5f5f5] select-none">
+            {isEs ? "Hola, soy Kirian." : "Hi, I'm Kirian."}
+          </h1>
+
+          <p className="mt-3 font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.68] text-[#f5f5f5a8] text-pretty">
             {isEs ? (
               <>
-                <p>
-                  Cuento con un Bachillerato en Ingeniería de Sistemas de Computación por la{" "}
-                  <a
-                    href="https://www.ulatina.ac.cr/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    Universidad Latina de Costa Rica
-                  </a>
-                  . Actualmente continúo mi formación académica en ingeniería de software en la Universidad Internacional de las Américas (UIA), al tiempo que curso una carrera en Educación en la Universidad Americana (UAM).
-                </p>
-                <p>
-                  Mi formación académica y experiencia profesional se complementan: disfruto resolver problemas técnicos, comprender cómo las personas interactúan con el software y construir sistemas confiables, fáciles de mantener e intuitivos.
-                </p>
-                <p>
-                  En{" "}
-                  <a
-                    href="https://ultimatemediaproductions.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    UMP
-                  </a>{" "}
-                  desarrollo soluciones digitales que respaldan a la empresa y a sus clientes. A través de{" "}
-                  <a
-                    href="https://sorinlabs.dev"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    Sorin Labs
-                  </a>
-                  , mi estudio de software independiente, diseño y construyo aplicaciones full-stack, sitios web corporativos, herramientas internas y APIs a medida. Mi trabajo combina tecnologías web modernas con un fuerte énfasis en usabilidad, rendimiento y mantenibilidad a largo plazo.
-                </p>
+                Soy un <strong className="font-medium text-[#f5f5f5]">ingeniero de software</strong> de Limón, Costa Rica. Desde 2023 vivo en Guápiles, donde diseño y construyo productos digitales de punta a punta.
               </>
             ) : (
               <>
-                <p>
-                  I hold a Bachelor's Degree in Computer Systems Engineering from{" "}
-                  <a
-                    href="https://www.ulatina.ac.cr/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    Universidad Latina de Costa Rica
-                  </a>
-                  . I'm currently continuing my academic journey in software engineering at Universidad Internacional de las Américas (UIA), while also pursuing a degree in Education at Universidad Americana (UAM).
-                </p>
-                <p>
-                  My academic background and professional experience complement each other: I enjoy solving technical problems, understanding how people use software, and building systems that are reliable, maintainable, and intuitive.
-                </p>
-                <p>
-                  At{" "}
-                  <a
-                    href="https://ultimatemediaproductions.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    UMP
-                  </a>
-                  , I work on digital solutions that support the company and its clients. Through{" "}
-                  <a
-                    href="https://sorinlabs.dev"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    Sorin Labs
-                  </a>
-                  , my independent software studio, I design and build full-stack applications, business websites, internal tools, and custom APIs. My work combines modern web technologies with a strong focus on usability, performance, and long-term maintainability.
-                </p>
+                I'm a <strong className="font-medium text-[#f5f5f5]">software engineer</strong> from Limón, Costa Rica. Based in Guápiles since 2023, I design and build digital products end to end.
               </>
             )}
-          </div>
+          </p>
         </section>
 
-        <section className="border-t border-white/[0.07] pt-8">
-          <h2 className="font-hero-sans text-[15.5px] font-medium text-[#f5f5f5] mb-3.5 tracking-[0.01em]">
-            {isEs ? "Más allá del trabajo" : "Beyond the work"}
-          </h2>
-          <div className="font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.7] text-[#f5f5f5a8] flex flex-col gap-3.5 text-pretty">
-            {isEs ? (
-              <>
-                <p>
-                  Fuera de los proyectos para clientes y equipos, creo herramientas independientes y exploro ideas que resuelven problemas prácticos. Me interesa especialmente el oficio de la web: tipografía, diseño de interacción, accesibilidad y las decisiones de ingeniería detrás de experiencias rápidas y confiables.
-                </p>
-                <p>
-                  También me apasiona cómo la tecnología puede abrir oportunidades y respaldar iniciativas significativas en Costa Rica, construyendo a la vez productos capaces de alcanzar una audiencia global.
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  Outside client and team projects, I build independent tools and explore ideas that solve practical problems. I'm especially interested in the craft of the web: typography, interaction design, accessibility, and the engineering decisions behind fast, reliable experiences.
-                </p>
-                <p>
-                  I'm also interested in how technology can create opportunities and support meaningful projects in Costa Rica, while building products that can reach a wider audience.
-                </p>
-              </>
-            )}
-          </div>
-        </section>
-
-        <section className="border-t border-white/[0.07] pt-8">
-          <h2 className="font-hero-sans text-[15.5px] font-medium text-[#f5f5f5] mb-3.5 tracking-[0.01em]">
-            {isEs ? "Filosofía" : "Philosophy"}
-          </h2>
-          <div className="font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.7] text-[#f5f5f5a8] flex flex-col gap-3.5 text-pretty">
-            {isEs ? (
-              <>
-                <p>
-                  El buen software es intencional. Valoro las arquitecturas simples, los tipos explícitos, las interfaces accesibles y el rendimiento medido a través de la experiencia real del usuario.
-                </p>
-                <p>
-                  Prefiero comprender un problema en profundidad antes de añadir complejidad innecesaria. Cada dependencia, abstracción e interacción debe tener una razón de ser.
-                </p>
-                <p>
-                  El objetivo no es usar la mayor cantidad de tecnología, sino construir lo correcto, y construirlo bien.
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  Good software is intentional. I value simple architectures, explicit types, accessible interfaces, and performance measured by real user experience.
-                </p>
-                <p>
-                  I prefer understanding a problem deeply over adding complexity for its own sake. Every dependency, abstraction, and interaction should have a reason to exist.
-                </p>
-                <p>
-                  The goal isn't to use the most technology. It's to build the right thing, well.
-                </p>
-              </>
-            )}
-          </div>
-        </section>
-
-        <section className="border-t border-white/[0.07] pt-8">
-          <h2 className="font-hero-sans text-[15.5px] font-medium text-[#f5f5f5] mb-3.5 tracking-[0.01em]">
-            {isEs ? "Contacto" : "Connect"}
-          </h2>
-          <div className="font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.7] text-[#f5f5f5a8] flex flex-col gap-3.5 text-pretty">
-            {isEs ? (
-              <>
-                <p>
-                  Estoy disponible para oportunidades en ingeniería de software, colaboraciones y conversaciones sobre la creación de productos útiles.
-                </p>
-                <p>
-                  Para consultas profesionales, puedes escribirme a{" "}
-                  <a href={`mailto:${data.contact.email}`} className={inlineLinkClass}>
-                    {data.contact.email}
-                  </a>
-                  , conectar conmigo en{" "}
-                  <a
-                    href={data.contact.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    LinkedIn
-                  </a>{" "}
-                  o explorar mis proyectos en{" "}
-                  <a
-                    href={data.contact.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    GitHub
-                  </a>
-                  .
-                </p>
-              </>
-            ) : (
-              <>
-                <p>
-                  I'm open to software engineering opportunities, collaborations, and conversations about building useful products.
-                </p>
-                <p>
-                  For professional inquiries, feel free to reach out at{" "}
-                  <a href={`mailto:${data.contact.email}`} className={inlineLinkClass}>
-                    {data.contact.email}
-                  </a>
-                  , connect with me on{" "}
-                  <a
-                    href={data.contact.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    LinkedIn
-                  </a>
-                  , or explore my work on{" "}
-                  <a
-                    href={data.contact.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={inlineLinkClass}
-                  >
-                    GitHub
-                  </a>
-                  .
-                </p>
-              </>
-            )}
-
-            <div className="pt-2 flex flex-wrap items-center gap-1.5 font-hero-sans text-[15px] text-[#f5f5f5b8]">
-              <span>{isEs ? "Escríbeme a" : "Reach out to me at"}</span>
-              <RotatingContact
-                lang={isEs ? "ES" : "EN"}
-                email={data.contact.email}
-                discordUrl={data.contact.discord}
-                discordUser={data.contact.discordUser}
-                instagramUrl="https://www.instagram.com/kiluzie/"
-                linkedinUrl={data.contact.linkedin}
-                onCopyEmail={handleCopyEmail}
-              />
+        <div className="border-t border-white/[0.07] pt-14 sm:pt-16 flex flex-col gap-16 sm:gap-20">
+          {/* Row 2: Campus & Graduation + Path */}
+          <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
+            <div className="relative flex items-center justify-center md:justify-end min-h-[185px] order-2 md:order-1">
+              <div className="relative w-[225px] h-[175px]">
+                {renderPolaroid(0, -5, "absolute left-0 top-1 w-[124px] z-10")}
+                {renderPolaroid(1, 4.5, "absolute right-0 top-5 w-[124px] z-20")}
+              </div>
             </div>
-          </div>
-        </section>
+
+            <div className="flex flex-col order-1 md:order-2">
+              <h2 className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-2.5 tracking-[-0.01em]">
+                {isEs ? "Trayectoria:" : "My Journey:"}
+              </h2>
+              <p className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] text-pretty">
+                {isEs ? (
+                  <>
+                    Me gradué en Ingeniería en Sistemas en la{" "}
+                    <a
+                      href="https://www.ulatina.ac.cr/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={inlineLinkClass}
+                    >
+                      Universidad Latina de Costa Rica
+                    </a>
+                    , y hoy continúo Ingeniería de Software en la UIA junto con Docencia en la UAM. En{" "}
+                    <a
+                      href="https://ultimatemediaproductions.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={inlineLinkClass}
+                    >
+                      UMP
+                    </a>{" "}
+                    entrego soluciones digitales para clientes, y en{" "}
+                    <a
+                      href="https://sorinlabs.dev"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={inlineLinkClass}
+                    >
+                      Sorin Labs
+                    </a>{" "}
+                    construyo aplicaciones web, APIs y herramientas a medida.
+                  </>
+                ) : (
+                  <>
+                    I graduated in Computer Systems Engineering from{" "}
+                    <a
+                      href="https://www.ulatina.ac.cr/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={inlineLinkClass}
+                    >
+                      Universidad Latina de Costa Rica
+                    </a>
+                    , and I'm currently continuing Software Engineering at UIA alongside Education at UAM. At{" "}
+                    <a
+                      href="https://ultimatemediaproductions.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={inlineLinkClass}
+                    >
+                      UMP
+                    </a>{" "}
+                    I ship digital solutions for clients, and through{" "}
+                    <a
+                      href="https://sorinlabs.dev"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={inlineLinkClass}
+                    >
+                      Sorin Labs
+                    </a>{" "}
+                    I build full-stack web apps, APIs, and custom tools.
+                  </>
+                )}
+              </p>
+            </div>
+          </section>
+
+          {/* Row 3: Dog & Limón + Outside of work */}
+          <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
+            <div className="relative flex items-center justify-center md:justify-end min-h-[190px] order-2 md:order-1">
+              <div className="relative w-[225px] h-[180px]">
+                {renderPolaroid(2, -4.5, "absolute left-0 top-0 w-[124px] z-10")}
+                {renderPolaroid(3, 5, "absolute right-0 top-6 w-[124px] z-20")}
+              </div>
+            </div>
+
+            <div className="flex flex-col order-1 md:order-2">
+              <h2 className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-2.5 tracking-[-0.01em]">
+                {isEs ? "Fuera del trabajo:" : "Outside of work:"}
+              </h2>
+              <ul className="font-hero-sans text-[14px] sm:text-[14.5px] leading-[1.68] text-[#f5f5f59e] flex flex-col gap-1.5 list-disc pl-4 marker:text-[#f5f5f540]">
+                {isEs ? (
+                  <>
+                    <li>Explorar tipografía, diseño de interacción y detalles que hacen que la web se sienta rápida.</li>
+                    <li>Volver a Limón para recalibrar junto al mar.</li>
+                    <li>Supervisar cada deadline con mi perro en casa.</li>
+                    <li>
+                      Probar herramientas nuevas y construir proyectos pequeños en{" "}
+                      <a
+                        href={data.contact.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={inlineLinkClass}
+                      >
+                        GitHub
+                      </a>
+                      .
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>Exploring typography, interaction design, and the engineering behind fast interfaces.</li>
+                    <li>Going back to Limón to reset by the sea.</li>
+                    <li>Having every deadline supervised by my dog at home.</li>
+                    <li>
+                      Testing new tools and shipping small experiments on{" "}
+                      <a
+                        href={data.contact.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={inlineLinkClass}
+                      >
+                        GitHub
+                      </a>
+                      .
+                    </li>
+                  </>
+                )}
+              </ul>
+
+              <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-wrap items-center gap-1.5 font-hero-sans text-[14.5px] text-[#f5f5f5b8]">
+                <span>{isEs ? "Escríbeme a" : "Reach out to me at"}</span>
+                <RotatingContact
+                  lang={isEs ? "ES" : "EN"}
+                  email={data.contact.email}
+                  discordUrl={data.contact.discord}
+                  discordUser={data.contact.discordUser}
+                  instagramUrl="https://www.instagram.com/kiluzie/"
+                  linkedinUrl={data.contact.linkedin}
+                  onCopyEmail={handleCopyEmail}
+                />
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   );

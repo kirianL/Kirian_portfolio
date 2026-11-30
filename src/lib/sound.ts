@@ -427,3 +427,79 @@ export function playPencilStroke(options?: PencilStrokeOptions): () => void {
 
   return stop;
 }
+
+/**
+ * Plays a subtle, crisp polycarbonate card-flip sound (tactile tap + soft turn
+ * air brush) with zero extra audio assets. Respects user sound settings.
+ */
+export function playCardFlip(toBack: boolean): void {
+  if (typeof window === "undefined" || !enabled || !hasActivation()) return;
+
+  let ctx: AudioContext | null;
+  try {
+    ctx = getPencilContext();
+  } catch {
+    return;
+  }
+  if (!ctx || ctx.state === "closed") return;
+
+  const now = ctx.currentTime;
+  const vol = DEFAULT_SOUND_VOLUME;
+
+  // Component A: Subtle polycarbonate tactile tap (~22ms)
+  const osc = ctx.createOscillator();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(toBack ? 520 : 440, now);
+  osc.frequency.exponentialRampToValueAtTime(toBack ? 260 : 220, now + 0.022);
+
+  const clickGain = ctx.createGain();
+  clickGain.gain.setValueAtTime(0.0001, now);
+  clickGain.gain.linearRampToValueAtTime(0.055 * vol, now + 0.003);
+  clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
+
+  osc.connect(clickGain);
+  clickGain.connect(ctx.destination);
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      clickGain.disconnect();
+    } catch {
+      /* already disconnected */
+    }
+  };
+  osc.start(now);
+  osc.stop(now + 0.026);
+
+  // Component B: Whisper-soft card-turn air brush (~75ms)
+  const buffer = getPencilBuffer(ctx);
+  const noiseSrc = ctx.createBufferSource();
+  noiseSrc.buffer = buffer;
+
+  const bandpass = ctx.createBiquadFilter();
+  bandpass.type = "bandpass";
+  bandpass.Q.setValueAtTime(0.85, now);
+  bandpass.frequency.setValueAtTime(toBack ? 1350 : 2050, now);
+  bandpass.frequency.exponentialRampToValueAtTime(
+    toBack ? 2150 : 1250,
+    now + 0.075,
+  );
+
+  const airGain = ctx.createGain();
+  airGain.gain.setValueAtTime(0.0001, now);
+  airGain.gain.linearRampToValueAtTime(0.07 * vol, now + 0.016);
+  airGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.082);
+
+  noiseSrc.connect(bandpass);
+  bandpass.connect(airGain);
+  airGain.connect(ctx.destination);
+  noiseSrc.onended = () => {
+    try {
+      noiseSrc.disconnect();
+      bandpass.disconnect();
+      airGain.disconnect();
+    } catch {
+      /* already disconnected */
+    }
+  };
+  noiseSrc.start(now, 0.08, 0.085);
+}
