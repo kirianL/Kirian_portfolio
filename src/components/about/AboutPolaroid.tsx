@@ -8,6 +8,12 @@ export type AboutPhotoView = Omit<AboutPhotoSource, "alt" | "caption"> & {
   caption: string;
 };
 
+export type PieceStyle = CSSProperties & {
+  "--tilt"?: string;
+  "--z"?: string;
+  "--delay"?: string;
+};
+
 interface AboutPolaroidProps {
   photo: AboutPhotoView;
   index: number;
@@ -47,23 +53,21 @@ export default function AboutPolaroid({
 
   return (
     <figure className={`group relative ${className}`}>
-      <div
-        className="relative rounded-[6px] bg-[#ede9e0] p-[6px] sm:p-[7px] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.12)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:z-20 hover:scale-[1.02]"
+      <Cambio.Root
+        open={open}
+        onOpenChange={(nextOpen) => onOpenChange(index, nextOpen)}
+        modal="trap-focus"
+        dismissible={{ threshold: 100, velocity: 500 }}
+        motion="smooth"
       >
-        <Cambio.Root
-          open={open}
-          onOpenChange={(nextOpen) => onOpenChange(index, nextOpen)}
-          modal="trap-focus"
-          dismissible={{ threshold: 100, velocity: 500 }}
-          motion="smooth"
+        <Cambio.Trigger
+          type="button"
+          transition={transition}
+          aria-label={`${isEs ? "Ampliar foto" : "Open photo"}: ${photo.caption}`}
+          className="block rounded-[6px] bg-[#ede9e0] p-[6px] sm:p-[7px] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:z-20 hover:scale-[1.02] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+          style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
         >
-          <Cambio.Trigger
-            type="button"
-            transition={transition}
-            aria-label={`${isEs ? "Ampliar foto" : "Open photo"}: ${photo.caption}`}
-            className="block w-full overflow-hidden rounded-[10px] bg-[#141414] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
-            style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
-          >
+          <span className="block w-full overflow-hidden rounded-[2px] bg-[#141414]">
             <img
               src={photo.src}
               alt={photo.alt}
@@ -73,9 +77,10 @@ export default function AboutPolaroid({
               fetchPriority={eager ? "high" : "auto"}
               decoding="async"
               draggable={false}
-              className="block h-full w-full object-cover"
+              className="block h-full w-full object-contain"
             />
-          </Cambio.Trigger>
+          </span>
+        </Cambio.Trigger>
 
         <Cambio.Portal>
           <Cambio.Backdrop className="cambio-work-backdrop fixed inset-0 z-[90] h-dvh w-full bg-[#080808]/82 backdrop-blur-[7px]" />
@@ -196,7 +201,6 @@ export default function AboutPolaroid({
           </Cambio.Popup>
         </Cambio.Portal>
       </Cambio.Root>
-      </div>
     </figure>
   );
 }
