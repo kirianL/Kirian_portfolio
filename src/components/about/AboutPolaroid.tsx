@@ -177,15 +177,13 @@ export default function AboutPolaroid({
 
           <Cambio.Popup
             transition={transition}
-            style={
-              {
-                "--about-photo-ratio": String(ratio),
-                "--about-photo-max": photo.maxWidth
-                  ? `${photo.maxWidth}px`
-                  : undefined,
-              } as CSSProperties
-            }
-            className="cambio-work-popup fixed left-1/2 top-1/2 z-[1001] max-h-[82dvh] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] bg-[#141414] ring-1 ring-white/[0.08] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)]"
+            className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#141414] ring-1 ring-white/[0.08] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] outline-none"
+            style={{
+              width: photo.maxWidth
+                ? `min(88vw, ${photo.maxWidth}px, calc(72dvh * ${ratio}))`
+                : `min(88vw, 1080px, calc(72dvh * ${ratio}))`,
+              aspectRatio: `${photo.width} / ${photo.height}`,
+            }}
           >
             <img
               src={photo.src}
