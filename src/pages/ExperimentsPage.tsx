@@ -46,8 +46,8 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   useDocumentMeta({
     title: isEs ? "Experimentos | Kirian Luna" : "Experiments | Kirian Luna",
     description: isEs
-      ? "Experimentos visuales en 3D con sprite stacking articulado: PlayStation 1 + Hotline Miami, Black Star Line (Puerto Limón) y Razer Ornata V3 X."
-      : "Interactive 3D articulated sprite stacking experiments: PlayStation 1 + Hotline Miami, Black Star Line (Puerto Limón) and Razer Ornata V3 X.",
+      ? "Experimentos visuales en 3D con sprite stacking articulado: PlayStation 1 + Hotline Miami, Black Star Line (Puerto Limón), Razer Ornata V3 X y Setup de César."
+      : "Interactive 3D articulated sprite stacking experiments: PlayStation 1 + Hotline Miami, Black Star Line (Puerto Limón), Razer Ornata V3 X and César's Setup.",
     lang,
     noindex: true,
   });
@@ -73,6 +73,9 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   const [demoTrigger, setDemoTrigger] = useState(0);
   const [lastKey, setLastKey] = useState<string | null>(null);
 
+  // Exp 04: Cesar's Setup
+  const [cesarNight, setCesarNight] = useState(false);
+
   useEffect(() => {
     const id = window.setInterval(() => setCrTime(getCostaRicaTimeState()), 30000);
     return () => window.clearInterval(id);
@@ -84,6 +87,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
     setExperiment(next);
     setExploded(false);
     setBslFire(false);
+    setCesarNight(false);
     setLastKey(null);
   };
 
@@ -97,7 +101,9 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
       ? "/experiments/black-star-line"
       : experiment === "ornata"
         ? "/experiments/ornata-v3x"
-        : "/experiments/ps1-hotline";
+        : experiment === "cesar-setup"
+          ? "/experiments/cesar-setup"
+          : "/experiments/ps1-hotline";
 
   const activeTimeOfDay: TimeOfDay =
     timeSetting === "auto" ? crTime.period : timeSetting;
@@ -111,7 +117,15 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
         : "Black Star Line (1922) / Puerto Limón"
       : experiment === "ornata"
         ? "Razer Ornata V3 X / Chroma 1-Zone"
-        : "PlayStation 1 & Hotline Miami";
+        : experiment === "cesar-setup"
+          ? cesarNight
+            ? isEs
+              ? "Setup de César / Noche RGB"
+              : "César's Setup / Night RGB"
+            : isEs
+              ? "Setup de César / Diorama 3D"
+              : "César's Setup / 3D Diorama"
+          : "PlayStation 1 & Hotline Miami";
 
   const lightingLabel =
     lightingMode === "neon"
@@ -165,6 +179,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
     { id: "ps1", label: "01 ps1 + pvm" },
     { id: "black-star-line", label: "02 black star line" },
     { id: "ornata", label: "03 ornata v3 x" },
+    { id: "cesar-setup", label: isEs ? "04 setup césar" : "04 cesar setup" },
   ];
 
   return (
@@ -235,6 +250,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
             lightingMode={lightingMode}
             timeOfDay={activeTimeOfDay}
             fireMode={experiment === "black-star-line" && bslFire}
+            cesarNight={experiment === "cesar-setup" && cesarNight}
             chromaMode={chromaMode}
             wristRestAttached={wristRestAttached}
             demoTrigger={demoTrigger}
@@ -379,6 +395,27 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                 {isEs ? "teclear" : "type demo"}
               </button>
             </>
+          )}
+
+          {experiment === "cesar-setup" && (
+            <button
+              type="button"
+              onClick={() => {
+                setCesarNight((prev) => {
+                  const next = !prev;
+                  playSound(next ? "bloom" : "release");
+                  return next;
+                });
+              }}
+              data-cuelume-hover="tick"
+              className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                cesarNight
+                  ? "text-[#b884ff]"
+                  : "text-[#f5f5f55c] hover:text-[#f5f5f5]"
+              }`}
+            >
+              {cesarNight ? (isEs ? "noche rgb" : "night rgb") : isEs ? "luz" : "lights"}
+            </button>
           )}
 
           <button

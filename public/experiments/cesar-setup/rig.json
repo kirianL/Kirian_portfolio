@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "bounds": {
+    "w": 148,
+    "l": 114,
+    "h": 114
+  },
+  "center": [
+    73.5,
+    56.5,
+    0.0
+  ],
+  "parts": [
+    {
+      "name": "cesar_room",
+      "w": 138,
+      "l": 99,
+      "h": 111,
+      "offset": [
+        6.0,
+        10.0,
+        0.0
+      ],
+      "pivot": [
+        75.0,
+        59.5,
+        0.0
+      ],
+      "axis": null,
+      "slices": "cesar_room_slices.png",
+      "voxels": 84402,
+      "normals": "cesar_room_normals.png",
+      "materials": "cesar_room_materials.png"
+    },
+    {
+      "name": "cesar_walls_decor",
+      "w": 122,
+      "l": 36,
+      "h": 30,
+      "offset": [
+        20.0,
+        12.0,
+        80.0
+      ],
+      "pivot": [
+        81.0,
+        30.0,
+        80.0
+      ],
+      "axis": null,
+      "slices": "cesar_walls_decor_slices.png",
+      "voxels": 3402,
+      "normals": "cesar_walls_decor_normals.png",
+      "materials": "cesar_walls_decor_materials.png"
+    },
+    {
+      "name": "cesar_desk_peripherals",
+      "w": 107,
+      "l": 54,
+      "h": 64,
+      "offset": [
+        34.0,
+        21.0,
+        1.0
+      ],
+      "pivot": [
+        87.5,
+        48.0,
+        1.0
+      ],
+      "axis": null,
+      "slices": "cesar_desk_peripherals_slices.png",
+      "voxels": 35607,
+      "normals": "cesar_desk_peripherals_normals.png",
+      "emissive": "cesar_desk_peripherals_emissive.png",
+      "materials": "cesar_desk_peripherals_materials.png"
+    },
+    {
+      "name": "cesar_monitors",
+      "w": 94,
+      "l": 21,
+      "h": 43,
+      "offset": [
+        17.0,
+        25.0,
+        41.0
+      ],
+      "pivot": [
+        64.0,
+        35.5,
+        41.0
+      ],
+      "axis": null,
+      "slices": "cesar_monitors_slices.png",
+      "voxels": 8530,
+      "normals": "cesar_monitors_normals.png",
+      "materials": "cesar_monitors_materials.png"
+    },
+    {
+      "name": "cesar_pc",
+      "w": 91,
+      "l": 35,
+      "h": 47,
+      "offset": [
+        50.0,
+        19.0,
+        43.0
+      ],
+      "pivot": [
+        95.5,
+        36.5,
+        43.0
+      ],
+      "axis": null,
+      "slices": "cesar_pc_slices.png",
+      "voxels": 15985,
+      "normals": "cesar_pc_normals.png",
+      "emissive": "cesar_pc_emissive.png",
+      "materials": "cesar_pc_materials.png"
+    },
+    {
+      "name": "cesar_ps5_corner",
+      "w": 24,
+      "l": 48,
+      "h": 30,
+      "offset": [
+        8.0,
+        44.0,
+        3.0
+      ],
+      "pivot": [
+        20.0,
+        68.0,
+        3.0
+      ],
+      "axis": null,
+      "slices": "cesar_ps5_corner_slices.png",
+      "voxels": 8591,
+      "normals": "cesar_ps5_corner_normals.png",
+      "emissive": "cesar_ps5_corner_emissive.png",
+      "materials": "cesar_ps5_corner_materials.png"
+    },
+    {
+      "name": "cesar_chair",
+      "w": 31,
+      "l": 31,
+      "h": 59,
+      "offset": [
+        99.0,
+        79.0,
+        3.0
+      ],
+      "pivot": [
+        114.0,
+        93.0,
+        3.0
+      ],
+      "axis": "z",
+      "slices": "cesar_chair_slices.png",
+      "voxels": 5479,
+      "normals": "cesar_chair_normals.png",
+      "materials": "cesar_chair_materials.png"
+    }
+  ],
+  "decals": [
+    {
+      "name": "left_monitor",
+      "w": 48,
+      "h": 26,
+      "origin": [
+        18.4,
+        45.7,
+        79.0
+      ],
+      "uAxis": [
+        0.9271838545667874,
+        -0.374606593415912,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "cesar_monitors",
+      "image": "left_monitor_decal.png"
+    },
+    {
+      "name": "main_monitor",
+      "w": 46,
+      "h": 26,
+      "origin": [
+        63.5,
+        29.4,
+        79.0
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "cesar_monitors",
+      "image": "main_monitor_decal.png"
+    },
+    {
+      "name": "pacman_plaque",
+      "w": 26,
+      "h": 14,
+      "origin": [
+        21.0,
+        13.3,
+        96.0
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "emissive": false,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "cesar_walls_decor",
+      "image": "pacman_plaque_decal.png"
+    },
+    {
+      "name": "pc_calendar",
+      "w": 16,
+      "h": 10,
+      "origin": [
+        116.0,
+        32.4,
+        89.0
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "emissive": false,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "cesar_pc",
+      "image": "pc_calendar_decal.png"
+    },
+    {
+      "name": "pc_mini_art",
+      "w": 8,
+      "h": 8,
+      "origin": [
+        133.0,
+        42.4,
+        87.5
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "emissive": false,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "cesar_pc",
+      "image": "pc_mini_art_decal.png"
+    }
+  ]
+}

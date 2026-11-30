@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
-export type ExperimentId = "ps1" | "black-star-line" | "ornata";
+export type ExperimentId = "ps1" | "black-star-line" | "ornata" | "cesar-setup";
 export type LightingMode = "neon" | "studio" | "flat";
 export type TimeOfDay = "day" | "sunset" | "night";
 export type ChromaMode = "razer" | "spectrum" | "reactive" | "miami";
@@ -23,6 +23,7 @@ export interface SpriteStackCanvasProps {
   channel?: number;
   timeOfDay?: TimeOfDay;
   fireMode?: boolean;
+  cesarNight?: boolean;
   chromaMode?: ChromaMode;
   wristRestAttached?: boolean;
   demoTrigger?: number;
@@ -81,6 +82,11 @@ interface PartSurface {
   nz: Float32Array;
   emi: Uint8Array;
   mat: Uint8Array;
+  bslSeat?: Float32Array;
+  bslHeatRaw?: Float32Array;
+  bslFlags?: Uint8Array;
+  bslWinPhase?: Uint8Array;
+  bslEmberPhase?: Uint8Array;
 }
 
 interface LoadedPart extends RigPartManifest {
@@ -120,6 +126,18 @@ const BSL_FLAME_ANCHORS: ReadonlyArray<{
   { x: 70, y: 120, z: 54.5, h: 10, part: "bsl_roof", phase: 1.2 },
   { x: 62, y: 86, z: 56.5, h: 12, part: "bsl_roof", phase: 3.7 },
   { x: 54, y: 54, z: 55.5, h: 9, part: "bsl_roof", phase: 5.0 },
+];
+
+const RAD_TO_LUT = 256 / (Math.PI * 2);
+const SIN_LUT = new Float32Array(256);
+for (let i = 0; i < 256; i++) {
+  SIN_LUT[i] = Math.sin((i / 256) * Math.PI * 2);
+}
+
+const BSL_SMOKE_SOURCES: ReadonlyArray<readonly [number, number, number]> = [
+  [70, 120, 56],
+  [62, 86, 58],
+  [54, 54, 57],
 ];
 
 const FONT_3X5: Record<string, string[]> = {
@@ -289,6 +307,7 @@ function decodePartVolume(
 
   let count = 0;
   const edge = new Uint8Array(total);
+  const keepBottom = partMeta.axis !== null;
   for (let z = 0; z < h; z++) {
     const zB = z * strideZ;
     for (let y = 0; y < l; y++) {
@@ -299,10 +318,11 @@ function decodePartVolume(
         if (
           x === 0 || x === w - 1 ||
           y === 0 || y === l - 1 ||
-          z === 0 || z === h - 1 ||
+          z === h - 1 ||
           !occ[vi - 1] || !occ[vi + 1] ||
           !occ[vi - w] || !occ[vi + w] ||
-          !occ[vi - strideZ] || !occ[vi + strideZ]
+          !occ[vi + strideZ] ||
+          (keepBottom && (z === 0 || !occ[vi - strideZ]))
         ) {
           edge[vi] = 1;
           count++;
@@ -357,6 +377,51 @@ function decodePartVolume(
   }
 
   return { count, x: sx, y: sy, z: sz, r: sr, g: sg, b: sb, nx: snx, ny: sny, nz: snz, emi: semi, mat: smat };
+}
+
+function populateBslFireCache(partMeta: RigPartManifest, surf: PartSurface): void {
+  const count = surf.count;
+  const [ox, oy, oz] = partMeta.offset;
+  const isBslBuilding = partMeta.name !== "street_base";
+  const isBslRoof = partMeta.name === "bsl_roof";
+  const bslSeat = new Float32Array(count);
+  const bslHeatRaw = new Float32Array(count);
+  const bslFlags = new Uint8Array(count);
+  const bslWinPhase = new Uint8Array(count);
+  const bslEmberPhase = new Uint8Array(count);
+
+  for (let k = 0; k < count; k++) {
+    const rx = surf.x[k] + ox;
+    const ry = surf.y[k] + oy;
+    const rz = surf.z[k] + oz;
+    const d1 = Math.hypot((rx - 74) * 0.028, (ry - 126) * 0.028, (rz - 42) * 0.036);
+    const d2 = Math.hypot((rx - 64) * 0.024, (ry - 86) * 0.022, (rz - 46) * 0.032);
+    const d3 = Math.hypot((rx - 54) * 0.030, (ry - 54) * 0.028, (rz - 48) * 0.034);
+    const baseSeat = Math.max(0, 1 - Math.min(d1, d2, d3));
+    const cNoise =
+      0.5 +
+      0.28 * Math.sin(rx * 0.27 + ry * 0.19 + rz * 0.31) +
+      0.22 * Math.cos(rx * 0.51 - ry * 0.43 + rz * 0.23);
+    const heightBias = clamp((rz - 18) / 26, 0, 1);
+
+    bslSeat[k] = baseSeat;
+    bslHeatRaw[k] = isBslBuilding ? baseSeat * (0.68 + 0.45 * cNoise) + heightBias * 0.14 : 0;
+
+    let flags = 0;
+    if (isBslRoof && rz >= 52 && baseSeat > 0.66 && cNoise > 0.56) flags |= 1;
+    if (isBslBuilding && cNoise > 0.62) flags |= 2;
+    if (rz >= 28 || baseSeat > 0.22) flags |= 4;
+    bslFlags[k] = flags;
+
+    bslWinPhase[k] = Math.round((rx * 0.19 + ry * 0.17) * RAD_TO_LUT) & 255;
+    bslEmberPhase[k] = Math.round((rx * 0.31 + ry * 0.29) * RAD_TO_LUT) & 255;
+  }
+
+  surf.bslSeat = bslSeat;
+  surf.bslHeatRaw = bslHeatRaw;
+  surf.bslFlags = bslFlags;
+  surf.bslWinPhase = bslWinPhase;
+  surf.bslEmberPhase = bslEmberPhase;
 }
 
 function decodeDecalImage(img: HTMLImageElement): Uint32Array {
@@ -609,6 +674,7 @@ export default function SpriteStackCanvas({
   channel = 0,
   timeOfDay = "day",
   fireMode = false,
+  cesarNight = false,
   chromaMode = "razer",
   wristRestAttached = true,
   demoTrigger = 0,
@@ -660,6 +726,9 @@ export default function SpriteStackCanvas({
     timeOfDay,
     fireMode,
     fireMix: fireMode ? 1 : 0,
+    cesarNight,
+    cesarNightMix: cesarNight ? 1 : 0,
+    cesarAutoDir: 1,
     chromaMode,
     wristRestAttached,
     wristOffset: wristRestAttached ? 0 : 13,
@@ -701,6 +770,7 @@ export default function SpriteStackCanvas({
   stateRef.current.channel = channel;
   stateRef.current.timeOfDay = timeOfDay;
   stateRef.current.fireMode = fireMode;
+  stateRef.current.cesarNight = cesarNight;
   stateRef.current.chromaMode = chromaMode;
   stateRef.current.wristRestAttached = wristRestAttached;
 
@@ -713,6 +783,8 @@ export default function SpriteStackCanvas({
     zBuf: Float32Array;
     idBuf: Uint16Array;
     emiBuf: Uint8Array;
+    voxIdxBuf: Int32Array;
+    voxMetaBuf: Uint8Array;
     decalScratch: Uint32Array;
   }>({
     aw: 0,
@@ -723,6 +795,8 @@ export default function SpriteStackCanvas({
     zBuf: new Float32Array(0),
     idBuf: new Uint16Array(0),
     emiBuf: new Uint8Array(0),
+    voxIdxBuf: new Int32Array(0),
+    voxMetaBuf: new Uint8Array(0),
     decalScratch: new Uint32Array(0),
   });
 
@@ -740,12 +814,17 @@ export default function SpriteStackCanvas({
     st.timedKeys.clear();
     st.keyDepth.clear();
     st.fireMix = 0;
+    st.cesarAutoDir = 1;
+    st.cesarNightMix = st.cesarNight ? 1 : 0;
     if (experiment === "black-star-line") {
       st.yaw = 36;
       st.pitch = 20;
     } else if (experiment === "ornata") {
       st.yaw = 10;
       st.pitch = 48;
+    } else if (experiment === "cesar-setup") {
+      st.yaw = -24;
+      st.pitch = 20;
     } else {
       st.yaw = 22;
       st.pitch = 30;
@@ -874,6 +953,9 @@ export default function SpriteStackCanvas({
           if (!sImg) throw new Error(`Missing slices for part ${p.name}`);
           const surf = decodePartVolume(p, sImg, nImg, eImg, mImg);
           if (!surf) throw new Error(`Failed to decode part ${p.name}`);
+          if (p.name === "street_base" || p.name.startsWith("bsl_")) {
+            populateBslFireCache(p, surf);
+          }
 
           totalVoxels += p.voxels || surf.count;
           loadedParts.push({
@@ -949,12 +1031,28 @@ export default function SpriteStackCanvas({
     if (!offCtx) return;
 
     const exp = stateRef.current.experiment;
-    const baseW = exp === "ornata" ? 280 : exp === "black-star-line" ? 196 : 176;
-    const baseH = exp === "ornata" ? 160 : exp === "black-star-line" ? 128 : 132;
+    const baseW =
+      exp === "ornata"
+        ? 280
+        : exp === "cesar-setup"
+          ? 204
+          : exp === "black-star-line"
+            ? 196
+            : 176;
+    const baseH =
+      exp === "ornata"
+        ? 160
+        : exp === "cesar-setup"
+          ? 178
+          : exp === "black-star-line"
+            ? 128
+            : 132;
     const scaleX = Math.floor(size.width / baseW);
     const scaleY = Math.floor(size.height / baseH);
-    const maxScale = exp === "ornata" ? 2 : 3;
-    const scale = Math.max(2, Math.min(maxScale, Math.min(scaleX, scaleY)));
+    const maxScale = exp === "ornata" || exp === "cesar-setup" ? 2 : 3;
+    const minScale =
+      exp === "cesar-setup" && (size.width < baseW * 2 || size.height < baseH * 2) ? 1 : 2;
+    const scale = Math.max(minScale, Math.min(maxScale, Math.min(scaleX, scaleY)));
 
     const aw = Math.max(baseW, Math.floor(size.width / scale));
     const ah = Math.max(baseH, Math.floor(size.height / scale));
@@ -974,6 +1072,8 @@ export default function SpriteStackCanvas({
         zBuf: new Float32Array(totalPx),
         idBuf: new Uint16Array(totalPx),
         emiBuf: new Uint8Array(totalPx),
+        voxIdxBuf: new Int32Array(totalPx),
+        voxMetaBuf: new Uint8Array(totalPx),
         decalScratch: new Uint32Array(maxDecalPx),
       };
       offCanvas.width = aw;
@@ -999,7 +1099,13 @@ export default function SpriteStackCanvas({
         } else {
           st.velYaw = 0;
           if (st.autoRotate && !st.reducedMotion) {
-            st.yaw += (expMode === "ornata" ? 12 : 16) * dt;
+            if (expMode === "cesar-setup") {
+              st.yaw += st.cesarAutoDir * 6.5 * dt;
+              if (st.yaw >= 4) st.cesarAutoDir = -1;
+              else if (st.yaw <= -34) st.cesarAutoDir = 1;
+            } else {
+              st.yaw += (expMode === "ornata" ? 12 : 16) * dt;
+            }
           }
         }
       }
@@ -1075,6 +1181,16 @@ export default function SpriteStackCanvas({
       }
 
       const fireMix = expMode === "black-star-line" ? st.fireMix : 0;
+      if (expMode === "cesar-setup") {
+        const targetNight = st.cesarNight ? 1 : 0;
+        if (st.reducedMotion) {
+          st.cesarNightMix = targetNight;
+        } else {
+          st.cesarNightMix += (targetNight - st.cesarNightMix) * Math.min(1, dt * 2.4);
+          if (Math.abs(targetNight - st.cesarNightMix) < 0.005) st.cesarNightMix = targetNight;
+        }
+      }
+      const cesarNightMix = expMode === "cesar-setup" ? st.cesarNightMix : 0;
       const fireTime = st.reducedMotion ? 4.2 : now * 0.001;
       const fireFlicker =
         0.88 +
@@ -1082,9 +1198,22 @@ export default function SpriteStackCanvas({
         0.05 * Math.sin(fireTime * 13.1) * Math.cos(fireTime * 5.7);
 
       const scratch = scratchRef.current;
-      const { buf32, buf8, zBuf, idBuf, emiBuf, imgData, decalScratch } = scratch;
+      const {
+        buf32,
+        buf8,
+        zBuf,
+        idBuf,
+        emiBuf,
+        voxIdxBuf,
+        voxMetaBuf,
+        imgData,
+        decalScratch,
+      } = scratch;
       if (!imgData) return;
 
+      const totalPx = aw * ah;
+      const awM1 = aw - 1;
+      const ahM1 = ah - 1;
       const outCol = packRgba(14, 15, 22);
       const creaseCol = packRgba(12, 13, 18);
 
@@ -1159,6 +1288,17 @@ export default function SpriteStackCanvas({
             isStudio = false;
           }
         }
+      } else if (expMode === "cesar-setup") {
+        useLighting = true;
+        isNeon = true;
+        isStudio = false;
+        lx = -0.35;
+        ly = 0.55;
+        lz = 0.76;
+        ambMul = 0.95 * (1 - cesarNightMix) + 0.36 * cesarNightMix;
+        tintR = 1.02 * (1 - cesarNightMix) + 0.84 * cesarNightMix;
+        tintG = 1.00 * (1 - cesarNightMix) + 0.80 * cesarNightMix;
+        tintB = 0.96 * (1 - cesarNightMix) + 1.18 * cesarNightMix;
       } else if (expMode === "ornata") {
         isNeon = true;
         isStudio = false;
@@ -1188,7 +1328,13 @@ export default function SpriteStackCanvas({
       const [rcx, rcy, rcz] = rig.center;
       const cx = Math.round(aw * 0.5);
       const cy = Math.round(
-        ah * (expMode === "black-star-line" ? 0.59 : 0.57) + rig.bounds.h * 0.14 * lift,
+        ah *
+          (expMode === "cesar-setup"
+            ? 0.66
+            : expMode === "black-star-line"
+              ? 0.59
+              : 0.57) +
+          rig.bounds.h * 0.14 * lift,
       );
       const expK = clamp(st.explodeCurrent, 0, 1);
       const bloomScale = st.bloomDone ? 1 : clamp(bloomFrontier / rig.bounds.h, 0.15, 1);
@@ -1267,6 +1413,52 @@ export default function SpriteStackCanvas({
             }
           }
         }
+      } else if (expMode === "cesar-setup") {
+        // Subtle purple RGB floor spill from the PC front fans & rear desk LED strip
+        const invSq = 1 / Math.max(0.25, squash);
+        const rgbIntensity = (0.32 + 0.68 * cesarNightMix) * bloomScale;
+        const cX0 = 104 - rcx;
+        const cX1 = 148 - rcx;
+        const cY0 = 22 - rcy;
+        const cY1 = 96 - rcy;
+        let minPxF = aw;
+        let maxPxF = 0;
+        let minPyF = ah;
+        let maxPyF = 0;
+        for (let ci = 0; ci < 4; ci++) {
+          const ux = (ci & 1) === 0 ? cX0 : cX1;
+          const uy = (ci & 2) === 0 ? cY0 : cY1;
+          const pxC = cx + ct * ux - stSin * uy;
+          const pyC = cy + (stSin * ux + ct * uy) * squash;
+          if (pxC < minPxF) minPxF = pxC;
+          if (pxC > maxPxF) maxPxF = pxC;
+          if (pyC < minPyF) minPyF = pyC;
+          if (pyC > maxPyF) maxPyF = pyC;
+        }
+        const minPx = Math.max(1, Math.floor(minPxF) - 1);
+        const maxPx = Math.min(awM1 - 1, Math.ceil(maxPxF) + 1);
+        const minPy = Math.max(1, Math.floor(minPyF) - 1);
+        const maxPy = Math.min(ahM1 - 1, Math.ceil(maxPyF) + 1);
+        const wx0 = minPx - cx;
+
+        for (let py = minPy; py <= maxPy; py++) {
+          const wy = (py - cy) * invSq;
+          const bRow = (py & 3) * 4;
+          const rowOff = py * aw;
+          let vx = ct * wx0 + stSin * wy + rcx;
+          let vy = -stSin * wx0 + ct * wy + rcy;
+          for (let px = minPx; px <= maxPx; px++) {
+            const dist = Math.hypot((vx - 128) / 24, (vy - 60) / 36);
+            if (dist < 1) {
+              const s = Math.pow(1 - dist, 1.45) * rgbIntensity;
+              if (BAYER4[bRow + (px & 3)] < ((s * 14) | 0)) {
+                buf32[rowOff + px] = packRgba(122, 46, 245, Math.round(s * 96));
+              }
+            }
+            vx += ct;
+            vy -= stSin;
+          }
+        }
       } else if (expMode === "black-star-line" && bslEmisStrength > 0.05) {
         // Subtle warm interior light spill onto corner sidewalk from ground-floor windows/doors
         const invSq = 1 / Math.max(0.25, squash);
@@ -1277,28 +1469,58 @@ export default function SpriteStackCanvas({
         const spillR = Math.round(235 * (1 - fireMix) + 228 * fireMix);
         const spillG = Math.round(175 * (1 - fireMix) + 96 * fireMix);
         const spillB = Math.round(78 * (1 - fireMix) + 28 * fireMix);
-        for (let py = 1; py < ah - 1; py++) {
+        const spillAlphaMul = 0.65 * spill;
+        const maxAlphaMul = 90 + 18 * fireMix;
+
+        let minPxF = aw;
+        let maxPxF = 0;
+        let minPyF = ah;
+        let maxPyF = 0;
+        const cX0 = 28 - rcx;
+        const cX1 = 104 - rcx;
+        const cY0 = 30 - rcy;
+        const cY1 = 160 - rcy;
+        for (let ci = 0; ci < 4; ci++) {
+          const ux = (ci & 1) === 0 ? cX0 : cX1;
+          const uy = (ci & 2) === 0 ? cY0 : cY1;
+          const pxC = cx + ct * ux - stSin * uy;
+          const pyC = cy + (stSin * ux + ct * uy) * squash;
+          if (pxC < minPxF) minPxF = pxC;
+          if (pxC > maxPxF) maxPxF = pxC;
+          if (pyC < minPyF) minPyF = pyC;
+          if (pyC > maxPyF) maxPyF = pyC;
+        }
+        const minPx = Math.max(1, Math.floor(minPxF) - 1);
+        const maxPx = Math.min(awM1 - 1, Math.ceil(maxPxF) + 1);
+        const minPy = Math.max(1, Math.floor(minPyF) - 1);
+        const maxPy = Math.min(ahM1 - 1, Math.ceil(maxPyF) + 1);
+        const wx0 = minPx - cx;
+
+        for (let py = minPy; py <= maxPy; py++) {
           const wy = (py - cy) * invSq;
           const bRow = (py & 3) * 4;
-          for (let px = 1; px < aw - 1; px++) {
-            const wx = px - cx;
-            const vx = ct * wx + stSin * wy + rcx;
-            const vy = -stSin * wx + ct * wy + rcy;
+          const rowOff = py * aw;
+          let vx = ct * wx0 + stSin * wy + rcx;
+          let vy = -stSin * wx0 + ct * wy + rcy;
+          for (let px = minPx; px <= maxPx; px++) {
             const onLeftSidewalk = vx >= 28 && vx <= 98 && vy >= 146 && vy <= 160;
             const onRightSidewalk = vx >= 90 && vx <= 104 && vy >= 30 && vy <= 156;
-            if (!onLeftSidewalk && !onRightSidewalk) continue;
-            const dEdge = onLeftSidewalk
-              ? Math.max(0, 1 - (vy - 146) / 14)
-              : Math.max(0, 1 - (vx - 90) / 14);
-            const s = dEdge * 0.65 * spill;
-            if (BAYER4[bRow + (px & 3)] < Math.floor(s * 14)) {
-              buf32[py * aw + px] = packRgba(
-                spillR,
-                spillG,
-                spillB,
-                Math.round(s * (90 + 18 * fireMix)),
-              );
+            if (onLeftSidewalk || onRightSidewalk) {
+              const dEdge = onLeftSidewalk
+                ? Math.max(0, 1 - (vy - 146) / 14)
+                : Math.max(0, 1 - (vx - 90) / 14);
+              const s = dEdge * spillAlphaMul;
+              if (BAYER4[bRow + (px & 3)] < ((s * 14) | 0)) {
+                buf32[rowOff + px] = packRgba(
+                  spillR,
+                  spillG,
+                  spillB,
+                  Math.round(s * maxAlphaMul),
+                );
+              }
             }
+            vx += ct;
+            vy -= stSin;
           }
         }
       } else if (isStudio) {
@@ -1340,158 +1562,313 @@ export default function SpriteStackCanvas({
           ? -Math.sin((st.remoteFlash / 0.22) * Math.PI) * 0.7
           : 0;
 
-      // 2. Depth-buffered articulated 3D part splat
-      for (let pi = 0; pi < rig.parts.length; pi++) {
+      const partCount = rig.parts.length;
+      const partIdentity = new Uint8Array(partCount);
+      const partMats: Array<ReturnType<typeof buildAxisMatrix> | null> = new Array(partCount);
+      const partIsPower = new Uint8Array(partCount);
+      const partIsRemote = new Uint8Array(partCount);
+      const partIsBslBuilding = new Uint8Array(partCount);
+      for (let pi = 0; pi < partCount; pi++) {
+        const p = rig.parts[pi];
+        const isId = p.axis === null || Math.abs(p.angleDeg) < 0.01;
+        partIdentity[pi] = isId ? 1 : 0;
+        partMats[pi] = isId ? null : buildAxisMatrix(p.axis, p.angleDeg);
+        if (expMode === "ps1") {
+          if (p.name === "pvm_monitor" || p.name === "ps1_console") partIsPower[pi] = 1;
+          else if (p.name === "tv_remote") partIsRemote[pi] = 1;
+        } else if (expMode === "black-star-line" && p.name !== "street_base") {
+          partIsBslBuilding[pi] = 1;
+        }
+      }
+
+      // 2. Geometry-only depth-buffered articulated 3D G-buffer rasterizer
+      const bloomDone = st.bloomDone;
+      for (let pi = 0; pi < partCount; pi++) {
         const p = rig.parts[pi];
         const surf = p.surf;
         const [ox, oy, oz] = p.offset;
-        const [px0, py0, pz0] = p.pivot;
-        const m = buildAxisMatrix(p.axis, p.angleDeg);
         const ex = (p.mid[0] - rcx) * expK * 0.55;
         const ey =
           (p.mid[1] - rcy) * expK * 0.55 +
           (expMode === "ornata" && p.name === "kb_wrist_rest" ? st.wristOffset : 0);
         const ez =
           p.mid[2] * expK * (expMode === "ornata" ? 0.9 : 0.65) +
-          (expMode === "ps1" && p.name === "tv_remote" ? remotePressZ : 0) +
+          (partIsRemote[pi] ? remotePressZ : 0) +
           (expMode === "ornata" ? st.keyDepth.get(p.name) ?? 0 : 0);
 
         const partId = pi + 1;
-        const isPowerPart = expMode === "ps1" && (p.name === "pvm_monitor" || p.name === "ps1_console");
-        const isRemote = expMode === "ps1" && p.name === "tv_remote";
-        const isBslBuilding = expMode === "black-star-line" && p.name !== "street_base";
-        const isBslRoof = expMode === "black-star-line" && p.name === "bsl_roof";
+        const metaCenter = pi | 64;
+        const metaFill = pi;
+        const bslFlags = surf.bslFlags;
+        const checkRoofBreach =
+          expMode === "black-star-line" && p.name === "bsl_roof" && fireMix > 0.45 && !!bslFlags;
+        const count = surf.count;
+        const sxs = surf.x;
+        const sys = surf.y;
+        const szs = surf.z;
 
-        for (let i = 0; i < surf.count; i++) {
-          const rx = surf.x[i] + ox;
-          const ry = surf.y[i] + oy;
-          const rz = surf.z[i] + oz;
-          const lx0 = rx - px0;
-          const ly0 = ry - py0;
-          const lz0 = rz - pz0;
-          const vx = m.m00 * lx0 + m.m01 * ly0 + m.m02 * lz0 + px0 + ex - rcx;
-          const vy = m.m10 * lx0 + m.m11 * ly0 + m.m12 * lz0 + py0 + ey - rcy;
-          let vz = m.m20 * lx0 + m.m21 * ly0 + m.m22 * lz0 + pz0 + ez - rcz;
+        if (partIdentity[pi] && bloomDone) {
+          const dxP = ox + ex - rcx;
+          const dyP = oy + ey - rcy;
+          const dzP = oz + ez - rcz;
+          const aX = ct;
+          const bX = -stSin;
+          const cX = cx + ct * dxP - stSin * dyP + 0.5;
+          const aY = stSin * squash;
+          const bY = ct * squash;
+          const cY = -lift;
+          const dY = cy + (stSin * dxP + ct * dyP) * squash - dzP * lift + 0.5;
+          const aD = stSin * cosE;
+          const bD = ct * cosE;
+          const cD = sinE;
+          const dD = (stSin * dxP + ct * dyP) * cosE + dzP * sinE;
 
-          let scanEdgeBoost = 0;
-          if (!st.bloomDone) {
-            if (vz > bloomFrontier) continue;
-            const bt = clamp((bloomFrontier - vz) / blendWidth, 0, 1);
-            vz *= bt * bt * (3 - 2 * bt);
-            if (bloomFrontier - vz < 2.2) scanEdgeBoost = 32;
-          }
-
-          let baseSeat = 0;
-          let cNoise = 0;
-          let heat = 0;
-          if (expMode === "black-star-line" && fireMix > 0.01) {
-            const d1 = Math.hypot((rx - 74) * 0.028, (ry - 126) * 0.028, (rz - 42) * 0.036);
-            const d2 = Math.hypot((rx - 64) * 0.024, (ry - 86) * 0.022, (rz - 46) * 0.032);
-            const d3 = Math.hypot((rx - 54) * 0.030, (ry - 54) * 0.028, (rz - 48) * 0.034);
-            baseSeat = Math.max(0, 1 - Math.min(d1, d2, d3));
-            cNoise =
-              0.5 +
-              0.28 * Math.sin(rx * 0.27 + ry * 0.19 + rz * 0.31) +
-              0.22 * Math.cos(rx * 0.51 - ry * 0.43 + rz * 0.23);
-            if (isBslBuilding) {
-              const heightBias = clamp((rz - 18) / 26, 0, 1);
-              heat = clamp((baseSeat * (0.68 + 0.45 * cNoise) + heightBias * 0.14) * fireMix, 0, 1);
-              if (isBslRoof && rz >= 52 && fireMix > 0.45 && baseSeat > 0.66 && cNoise > 0.56) {
-                continue;
-              }
+          for (let i = 0; i < count; i++) {
+            if (checkRoofBreach && (bslFlags![i] & 1) !== 0) continue;
+            const x = sxs[i];
+            const y = sys[i];
+            const z = szs[i];
+            const sxp = (aX * x + bX * y + cX) | 0;
+            if (sxp < 1 || sxp >= awM1) continue;
+            const syp = (aY * x + bY * y + cY * z + dY) | 0;
+            if (syp < 1 || syp >= ahM1) continue;
+            const depth = aD * x + bD * y + cD * z + dD;
+            const idx = syp * aw + sxp;
+            if (depth > zBuf[idx]) {
+              zBuf[idx] = depth;
+              idBuf[idx] = partId;
+              voxIdxBuf[idx] = i;
+              voxMetaBuf[idx] = metaCenter;
+            }
+            const dF = depth - 1.15;
+            if (dF > zBuf[idx - 1]) {
+              zBuf[idx - 1] = dF;
+              idBuf[idx - 1] = partId;
+              voxIdxBuf[idx - 1] = i;
+              voxMetaBuf[idx - 1] = metaFill;
+            }
+            if (dF > zBuf[idx + 1]) {
+              zBuf[idx + 1] = dF;
+              idBuf[idx + 1] = partId;
+              voxIdxBuf[idx + 1] = i;
+              voxMetaBuf[idx + 1] = metaFill;
+            }
+            if (dF > zBuf[idx - aw]) {
+              zBuf[idx - aw] = dF;
+              idBuf[idx - aw] = partId;
+              voxIdxBuf[idx - aw] = i;
+              voxMetaBuf[idx - aw] = metaFill;
+            }
+            if (dF > zBuf[idx + aw]) {
+              zBuf[idx + aw] = dF;
+              idBuf[idx + aw] = partId;
+              voxIdxBuf[idx + aw] = i;
+              voxMetaBuf[idx + aw] = metaFill;
             }
           }
+        } else {
+          const [px0, py0, pz0] = p.pivot;
+          const m = partMats[pi];
+          const m00 = m ? m.m00 : 1;
+          const m01 = m ? m.m01 : 0;
+          const m02 = m ? m.m02 : 0;
+          const m10 = m ? m.m10 : 0;
+          const m11 = m ? m.m11 : 1;
+          const m12 = m ? m.m12 : 0;
+          const m20 = m ? m.m20 : 0;
+          const m21 = m ? m.m21 : 0;
+          const m22 = m ? m.m22 : 1;
 
-          const wx = ct * vx - stSin * vy;
-          const wy = stSin * vx + ct * vy;
-          const sxp = Math.round(cx + wx);
-          const syp = Math.round(cy + wy * squash - vz * lift);
-          if (sxp < 1 || sxp >= aw - 1 || syp < 1 || syp >= ah - 1) continue;
-          const depth = wy * cosE + vz * sinE;
+          for (let i = 0; i < count; i++) {
+            if (checkRoofBreach && (bslFlags![i] & 1) !== 0) continue;
+            const lx0 = sxs[i] + ox - px0;
+            const ly0 = sys[i] + oy - py0;
+            const lz0 = szs[i] + oz - pz0;
+            const vx = m00 * lx0 + m01 * ly0 + m02 * lz0 + px0 + ex - rcx;
+            const vy = m10 * lx0 + m11 * ly0 + m12 * lz0 + py0 + ey - rcy;
+            let vz = m20 * lx0 + m21 * ly0 + m22 * lz0 + pz0 + ez - rcz;
 
-          let cr8 = surf.r[i];
-          let cg8 = surf.g[i];
-          let cb8 = surf.b[i];
-          let isEmi = surf.emi[i] === 1;
+            let scanBit = 0;
+            if (!bloomDone) {
+              if (vz > bloomFrontier) continue;
+              const bt = clamp((bloomFrontier - vz) / blendWidth, 0, 1);
+              vz *= bt * bt * (3 - 2 * bt);
+              if (bloomFrontier - vz < 2.2) scanBit = 128;
+            }
 
-          if (useLighting) {
-            if (isEmi && expMode === "ornata") {
-              const boost = 1.05 * chromaBrightness;
-              cr8 = clamp(Math.round(chromaR * boost), 0, 255);
-              cg8 = clamp(Math.round(chromaG * boost), 0, 255);
-              cb8 = clamp(Math.round(chromaB * boost), 0, 255);
-            } else if (isEmi && expMode === "black-star-line") {
-              let normR: number;
-              let normG: number;
-              let normB: number;
-              let normEmi: boolean;
-              if (bslEmisStrength <= 0.05) {
-                normEmi = false;
-                normR = 34;
-                normG = 44;
-                normB = 54;
-              } else {
-                normEmi = true;
-                const boost = 0.88 + bslEmisStrength * 0.38;
-                normR = clamp(Math.round(cr8 * boost + bslEmisStrength * 20), 0, 255);
-                normG = clamp(Math.round(cg8 * boost + bslEmisStrength * 14), 0, 255);
-                normB = clamp(Math.round(cb8 * boost), 0, 255);
-              }
-              if (fireMix > 0.01) {
-                const wf = 0.72 + 0.28 * Math.sin(fireTime * 8.4 + rx * 0.19 + ry * 0.17);
-                const hotWin = rz >= 28 || baseSeat > 0.22;
-                const fireR = hotWin ? 255 : 196;
-                const fireG = hotWin ? Math.round(115 + 95 * wf) : 94;
-                const fireB = hotWin ? Math.round(28 + 44 * wf) : 34;
-                cr8 = clamp(Math.round(normR * (1 - fireMix) + fireR * fireMix), 0, 255);
-                cg8 = clamp(Math.round(normG * (1 - fireMix) + fireG * fireMix), 0, 255);
-                cb8 = clamp(Math.round(normB * (1 - fireMix) + fireB * fireMix), 0, 255);
-                isEmi = normEmi || fireMix > 0.08;
-              } else {
-                cr8 = normR;
-                cg8 = normG;
-                cb8 = normB;
-                isEmi = normEmi;
-              }
-            } else if (isEmi && isPowerPart && st.powerLevel < 0.22) {
-              isEmi = false;
-              cr8 = 22;
-              cg8 = 46;
-              cb8 = 32;
-            } else if (isEmi) {
-              const flashBoost = isRemote && st.remoteFlash > 0 ? 0.5 : 0;
-              const pwr = isPowerPart ? clamp((st.powerLevel - 0.15) / 0.85, 0.2, 1) : 1;
-              const boost = (isNeon ? 1.25 : 1.12) * pwr + flashBoost;
-              cr8 = Math.min(255, Math.round(cr8 * boost + 18 * pwr + flashBoost * 90));
-              cg8 = Math.min(255, Math.round(cg8 * boost + 14 * pwr + flashBoost * 110));
-              cb8 = Math.min(255, Math.round(cb8 * boost + 10 * pwr + flashBoost * 90));
-            } else if (expMode === "black-star-line" && fireMix > 0.01 && isBslBuilding && heat > 0.60 && cNoise > 0.62) {
+            const wx = ct * vx - stSin * vy;
+            const wy = stSin * vx + ct * vy;
+            const sxp = (cx + wx + 0.5) | 0;
+            if (sxp < 1 || sxp >= awM1) continue;
+            const syp = (cy + wy * squash - vz * lift + 0.5) | 0;
+            if (syp < 1 || syp >= ahM1) continue;
+            const depth = wy * cosE + vz * sinE;
+            const idx = syp * aw + sxp;
+            if (depth > zBuf[idx]) {
+              zBuf[idx] = depth;
+              idBuf[idx] = partId;
+              voxIdxBuf[idx] = i;
+              voxMetaBuf[idx] = metaCenter | scanBit;
+            }
+            const dF = depth - 1.15;
+            const fillMeta = metaFill | scanBit;
+            if (dF > zBuf[idx - 1]) {
+              zBuf[idx - 1] = dF;
+              idBuf[idx - 1] = partId;
+              voxIdxBuf[idx - 1] = i;
+              voxMetaBuf[idx - 1] = fillMeta;
+            }
+            if (dF > zBuf[idx + 1]) {
+              zBuf[idx + 1] = dF;
+              idBuf[idx + 1] = partId;
+              voxIdxBuf[idx + 1] = i;
+              voxMetaBuf[idx + 1] = fillMeta;
+            }
+            if (dF > zBuf[idx - aw]) {
+              zBuf[idx - aw] = dF;
+              idBuf[idx - aw] = partId;
+              voxIdxBuf[idx - aw] = i;
+              voxMetaBuf[idx - aw] = fillMeta;
+            }
+            if (dF > zBuf[idx + aw]) {
+              zBuf[idx + aw] = dF;
+              idBuf[idx + aw] = partId;
+              voxIdxBuf[idx + aw] = i;
+              voxMetaBuf[idx + aw] = fillMeta;
+            }
+          }
+        }
+      }
+
+      // 2.5. Deferred per-pixel lighting, charring, and emissive shading (only visible pixels)
+      const winTimeIdx = ((fireTime * 8.4 * RAD_TO_LUT) | 0) & 255;
+      const emberTimeIdx = ((fireTime * 5.2 * RAD_TO_LUT) | 0) & 255;
+      const oneMinusFire = 1 - fireMix;
+
+      for (let idx = 0; idx < totalPx; idx++) {
+        if (idBuf[idx] === 0) continue;
+        const meta = voxMetaBuf[idx];
+        const pi = meta & 63;
+        const isCenter = (meta & 64) !== 0;
+        const scanEdgeBoost = (meta & 128) !== 0 ? 32 : 0;
+        const p = rig.parts[pi];
+        const surf = p.surf;
+        const i = voxIdxBuf[idx];
+
+        let cr8 = surf.r[i];
+        let cg8 = surf.g[i];
+        let cb8 = surf.b[i];
+        let isEmi = surf.emi[i] === 1;
+
+        if (useLighting) {
+          if (isEmi && expMode === "ornata") {
+            const boost = 1.05 * chromaBrightness;
+            cr8 = clamp(Math.round(chromaR * boost), 0, 255);
+            cg8 = clamp(Math.round(chromaG * boost), 0, 255);
+            cb8 = clamp(Math.round(chromaB * boost), 0, 255);
+          } else if (isEmi && expMode === "black-star-line") {
+            let normR: number;
+            let normG: number;
+            let normB: number;
+            let normEmi: boolean;
+            if (bslEmisStrength <= 0.05) {
+              normEmi = false;
+              normR = 34;
+              normG = 44;
+              normB = 54;
+            } else {
+              normEmi = true;
+              const boost = 0.88 + bslEmisStrength * 0.38;
+              normR = clamp(Math.round(cr8 * boost + bslEmisStrength * 20), 0, 255);
+              normG = clamp(Math.round(cg8 * boost + bslEmisStrength * 14), 0, 255);
+              normB = clamp(Math.round(cb8 * boost), 0, 255);
+            }
+            if (fireMix > 0.01) {
+              const wPhase = surf.bslWinPhase ? surf.bslWinPhase[i] : 0;
+              const wf = 0.72 + 0.28 * SIN_LUT[(winTimeIdx + wPhase) & 255];
+              const hotWin = surf.bslFlags ? (surf.bslFlags[i] & 4) !== 0 : false;
+              const fireR = hotWin ? 255 : 196;
+              const fireG = hotWin ? Math.round(115 + 95 * wf) : 94;
+              const fireB = hotWin ? Math.round(28 + 44 * wf) : 34;
+              cr8 = clamp(Math.round(normR * oneMinusFire + fireR * fireMix), 0, 255);
+              cg8 = clamp(Math.round(normG * oneMinusFire + fireG * fireMix), 0, 255);
+              cb8 = clamp(Math.round(normB * oneMinusFire + fireB * fireMix), 0, 255);
+              isEmi = normEmi || fireMix > 0.08;
+            } else {
+              cr8 = normR;
+              cg8 = normG;
+              cb8 = normB;
+              isEmi = normEmi;
+            }
+          } else if (isEmi && expMode === "cesar-setup") {
+            const pulse = 0.94 + 0.06 * SIN_LUT[((fireTime * 2.6 * RAD_TO_LUT) | 0) & 255];
+            const boost = (1.12 + 0.18 * cesarNightMix) * pulse;
+            cr8 = Math.min(255, Math.round(cr8 * boost + 12));
+            cg8 = Math.min(255, Math.round(cg8 * boost + 10));
+            cb8 = Math.min(255, Math.round(cb8 * boost + 14));
+          } else if (isEmi && partIsPower[pi] && st.powerLevel < 0.22) {
+            isEmi = false;
+            cr8 = 22;
+            cg8 = 46;
+            cb8 = 32;
+          } else if (isEmi) {
+            const flashBoost = partIsRemote[pi] && st.remoteFlash > 0 ? 0.5 : 0;
+            const pwr = partIsPower[pi] ? clamp((st.powerLevel - 0.15) / 0.85, 0.2, 1) : 1;
+            const boost = (isNeon ? 1.25 : 1.12) * pwr + flashBoost;
+            cr8 = Math.min(255, Math.round(cr8 * boost + 18 * pwr + flashBoost * 90));
+            cg8 = Math.min(255, Math.round(cg8 * boost + 14 * pwr + flashBoost * 110));
+            cb8 = Math.min(255, Math.round(cb8 * boost + 10 * pwr + flashBoost * 90));
+          } else {
+            const isBslBuilding = partIsBslBuilding[pi] === 1;
+            const bslRawHeat =
+              expMode === "black-star-line" && fireMix > 0.01 && surf.bslHeatRaw
+                ? surf.bslHeatRaw[i] * fireMix
+                : 0;
+            const heat = bslRawHeat > 1 ? 1 : bslRawHeat;
+
+            if (
+              isBslBuilding &&
+              fireMix > 0.01 &&
+              heat > 0.60 &&
+              surf.bslFlags &&
+              (surf.bslFlags[i] & 2) !== 0
+            ) {
               isEmi = true;
-              const ep = 0.65 + 0.35 * Math.sin(fireTime * 5.2 + rx * 0.31 + ry * 0.29);
+              const ePhase = surf.bslEmberPhase ? surf.bslEmberPhase[i] : 0;
+              const ep = 0.65 + 0.35 * SIN_LUT[(emberTimeIdx + ePhase) & 255];
               cr8 = clamp(Math.round(230 * ep), 0, 255);
               cg8 = clamp(Math.round(86 * ep), 0, 255);
               cb8 = clamp(Math.round(22 * ep), 0, 255);
             } else {
               let charAmt = 0;
-              if (expMode === "black-star-line" && fireMix > 0.01 && isBslBuilding) {
+              if (isBslBuilding && fireMix > 0.01) {
                 charAmt = clamp((heat - 0.22) * 1.35, 0, 0.86);
                 if (charAmt > 0) {
-                  cr8 = Math.round(cr8 * (1 - charAmt) + 28 * charAmt);
-                  cg8 = Math.round(cg8 * (1 - charAmt) + 22 * charAmt);
-                  cb8 = Math.round(cb8 * (1 - charAmt) + 20 * charAmt);
+                  const invChar = 1 - charAmt;
+                  cr8 = Math.round(cr8 * invChar + 28 * charAmt);
+                  cg8 = Math.round(cg8 * invChar + 22 * charAmt);
+                  cb8 = Math.round(cb8 * invChar + 20 * charAmt);
                 }
               }
 
-              const lnx = m.m00 * surf.nx[i] + m.m01 * surf.ny[i] + m.m02 * surf.nz[i];
-              const lny = m.m10 * surf.nx[i] + m.m11 * surf.ny[i] + m.m12 * surf.nz[i];
-              const lnz = m.m20 * surf.nx[i] + m.m21 * surf.ny[i] + m.m22 * surf.nz[i];
+              let lnx = surf.nx[i];
+              let lny = surf.ny[i];
+              let lnz = surf.nz[i];
+              if (!partIdentity[pi]) {
+                const m = partMats[pi]!;
+                const rxn = m.m00 * lnx + m.m01 * lny + m.m02 * lnz;
+                const ryn = m.m10 * lnx + m.m11 * lny + m.m12 * lnz;
+                const rzn = m.m20 * lnx + m.m21 * lny + m.m22 * lnz;
+                lnx = rxn;
+                lny = ryn;
+                lnz = rzn;
+              }
               const wnx = ct * lnx - stSin * lny;
               const wny = stSin * lnx + ct * lny;
-              const wnz = lnz;
-              const ndl = clamp(wnx * lx + wny * ly + wnz * lz, -1, 1);
+              const ndl = clamp(wnx * lx + wny * ly + lnz * lz, -1, 1);
               const cel =
                 (ndl > 0.55 ? 1.12 : ndl > 0.12 ? 0.98 : ndl > -0.35 ? 0.84 : 0.68) * ambMul;
-              const ndh = clamp(wnx * hx + wny * hy + wnz * hz, 0, 1);
+              const ndh = clamp(wnx * hx + wny * hy + lnz * hz, 0, 1);
               const mat = surf.mat[i];
               let spec = 0;
               if (mat === 1 && ndh > 0.84) spec = 16;
@@ -1503,6 +1880,7 @@ export default function SpriteStackCanvas({
               let bOut = cb8 * cel * tintB + spec * 0.94 + scanEdgeBoost;
 
               if (expMode === "black-star-line" && fireMix > 0.01) {
+                const baseSeat = surf.bslSeat ? surf.bslSeat[i] : 0;
                 const bounce = isBslBuilding
                   ? clamp(baseSeat * 1.15 - charAmt * 0.45, 0, 1) * fireMix * fireFlicker
                   : baseSeat * 0.45 * fireMix * fireFlicker;
@@ -1516,37 +1894,10 @@ export default function SpriteStackCanvas({
               cb8 = clamp(Math.round(bOut), 0, 255);
             }
           }
-
-          const packed = packRgba(cr8, cg8, cb8);
-          const idx = syp * aw + sxp;
-          if (depth > zBuf[idx]) {
-            zBuf[idx] = depth;
-            buf32[idx] = packed;
-            idBuf[idx] = partId;
-            emiBuf[idx] = isEmi ? 1 : 0;
-          }
-          const dF = depth - 1.15;
-          if (dF > zBuf[idx - 1]) {
-            zBuf[idx - 1] = dF;
-            buf32[idx - 1] = packed;
-            idBuf[idx - 1] = partId;
-          }
-          if (dF > zBuf[idx + 1]) {
-            zBuf[idx + 1] = dF;
-            buf32[idx + 1] = packed;
-            idBuf[idx + 1] = partId;
-          }
-          if (dF > zBuf[idx - aw]) {
-            zBuf[idx - aw] = dF;
-            buf32[idx - aw] = packed;
-            idBuf[idx - aw] = partId;
-          }
-          if (dF > zBuf[idx + aw]) {
-            zBuf[idx + aw] = dF;
-            buf32[idx + aw] = packed;
-            idBuf[idx + aw] = partId;
-          }
         }
+
+        buf32[idx] = packRgba(cr8, cg8, cb8);
+        if (isCenter && isEmi) emiBuf[idx] = 1;
       }
 
       // 3. Inverse-mapped decals (CRT live display & Ornata per-keycap backlit legends)
@@ -1772,11 +2123,11 @@ export default function SpriteStackCanvas({
                 if (BAYER4[bRow + (xx & 3)] < (d2 <= 3 ? 11 : 5)) {
                   const p = idx * 4;
                   const k = d2 <= 3 ? 0.30 : 0.14;
-                  const addA = Math.round(k * 220);
+                  const addA = (k * 220) | 0;
                   const prevA = buf8[p + 3];
-                  buf8[p] = prevA > 0 ? Math.min(255, Math.round(buf8[p] + er * k)) : er;
-                  buf8[p + 1] = prevA > 0 ? Math.min(255, Math.round(buf8[p + 1] + eg * k)) : eg;
-                  buf8[p + 2] = prevA > 0 ? Math.min(255, Math.round(buf8[p + 2] + eb * k)) : eb;
+                  buf8[p] = prevA > 0 ? Math.min(255, (buf8[p] + er * k) | 0) : er;
+                  buf8[p + 1] = prevA > 0 ? Math.min(255, (buf8[p + 1] + eg * k) | 0) : eg;
+                  buf8[p + 2] = prevA > 0 ? Math.min(255, (buf8[p + 2] + eb * k) | 0) : eb;
                   buf8[p + 3] = Math.min(255, prevA + addA);
                 }
               }
@@ -1790,15 +2141,10 @@ export default function SpriteStackCanvas({
         const roofEx = roofPart ? (roofPart.mid[0] - rcx) * expK * 0.55 : 0;
         const roofEy = roofPart ? (roofPart.mid[1] - rcy) * expK * 0.55 : 0;
         const roofEz = roofPart ? roofPart.mid[2] * expK * 0.65 : 0;
-        const smokeSources: ReadonlyArray<readonly [number, number, number]> = [
-          [70, 120, 56],
-          [62, 86, 58],
-          [54, 54, 57],
-        ];
 
         // 20 rising Bayer smoke puffs
         for (let si = 0; si < 20; si++) {
-          const src = smokeSources[si % 3];
+          const src = BSL_SMOKE_SOURCES[si % 3];
           const u = (fireTime * 0.22 + si * 0.37) % 1;
           const threshold = Math.round(Math.sin(u * Math.PI) * 7 * fireMix);
           if (threshold <= 0) continue;
