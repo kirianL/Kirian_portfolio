@@ -64,10 +64,10 @@ export default function AboutPolaroid({
           type="button"
           transition={transition}
           aria-label={`${isEs ? "Ampliar foto" : "Open photo"}: ${photo.caption}`}
-          className="block rounded-[6px] bg-[#ede9e0] p-[6px] sm:p-[7px] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:z-20 hover:scale-[1.02] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
-          style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+          className="block overflow-hidden rounded-[6px] bg-[#ede9e0] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:z-20 hover:scale-[1.02] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+          style={{ aspectRatio: `${photo.width} / ${photo.height}`, padding: "6px" }}
         >
-          <span className="block w-full overflow-hidden rounded-[2px] bg-[#141414]">
+          <span className="block w-full h-full overflow-hidden rounded-[2px] bg-[#141414]">
             <img
               src={photo.src}
               alt={photo.alt}
@@ -181,23 +181,26 @@ export default function AboutPolaroid({
 
           <Cambio.Popup
             transition={transition}
-            className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#141414] ring-1 ring-white/[0.08] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] outline-none"
+            className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#ede9e0] p-[6px] sm:p-[7px] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] outline-none"
             style={{
               width: photo.maxWidth
                 ? `min(88vw, ${photo.maxWidth}px, calc(72dvh * ${ratio}))`
                 : `min(88vw, 1080px, calc(72dvh * ${ratio}))`,
               aspectRatio: `${photo.width} / ${photo.height}`,
+              padding: "6px",
             }}
           >
-            <img
-              src={photo.src}
-              alt={photo.alt}
-              width={photo.width}
-              height={photo.height}
-              decoding="async"
-              draggable={false}
-              className="block h-full w-full object-contain"
-            />
+            <span className="block w-full h-full overflow-hidden rounded-[2px] bg-[#141414]">
+              <img
+                src={photo.src}
+                alt={photo.alt}
+                width={photo.width}
+                height={photo.height}
+                decoding="async"
+                draggable={false}
+                className="block h-full w-full object-contain"
+              />
+            </span>
           </Cambio.Popup>
         </Cambio.Portal>
       </Cambio.Root>
