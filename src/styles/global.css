@@ -336,6 +336,11 @@ html.lenis body {
 /* ==========================================================================
    Page Transitions â€” Ultra-Smooth Fluid Cross-Fade & Persistent Navbar
    ========================================================================== */
+:root[data-vt-dir="page"] #main-navbar,
+:root[data-vt-dir="fade"] #main-navbar {
+  view-transition-name: main-navbar;
+}
+
 ::view-transition-group(main-navbar) {
   animation: none !important;
   z-index: 100 !important;
@@ -344,6 +349,14 @@ html.lenis body {
 ::view-transition-old(main-navbar),
 ::view-transition-new(main-navbar) {
   animation: none !important;
+}
+
+::view-transition-old(main-navbar):only-child {
+  animation: vtFadeOut 220ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+::view-transition-new(main-navbar):only-child {
+  animation: vtFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
 /* Active blog cover shared-element morph (desktop only, 1:1 16:9 ratio) */
@@ -442,6 +455,19 @@ html.lenis body {
   mix-blend-mode: normal;
 }
 
+:root[data-vt-dir="page"]::view-transition-old(root),
+:root[data-vt-dir="fade"]::view-transition-old(root) {
+  animation: none;
+  opacity: 1;
+  mix-blend-mode: normal;
+}
+
+:root[data-vt-dir="page"]::view-transition-new(root),
+:root[data-vt-dir="fade"]::view-transition-new(root) {
+  animation: vtFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+
 @keyframes vtDirOutNext {
   from {
     opacity: 1;
@@ -449,14 +475,14 @@ html.lenis body {
   }
   to {
     opacity: 0.45;
-    transform: translate3d(-12%, 0, 0) scale(0.985);
+    transform: translate3d(-6%, 0, 0) scale(0.985);
   }
 }
 
 @keyframes vtDirInNext {
   from {
     opacity: 0;
-    transform: translate3d(16%, 0, 0) scale(0.992);
+    transform: translate3d(8%, 0, 0) scale(0.992);
   }
   to {
     opacity: 1;
@@ -471,14 +497,14 @@ html.lenis body {
   }
   to {
     opacity: 0.45;
-    transform: translate3d(12%, 0, 0) scale(0.985);
+    transform: translate3d(6%, 0, 0) scale(0.985);
   }
 }
 
 @keyframes vtDirInPrev {
   from {
     opacity: 0;
-    transform: translate3d(-16%, 0, 0) scale(0.992);
+    transform: translate3d(-8%, 0, 0) scale(0.992);
   }
   to {
     opacity: 1;
@@ -522,6 +548,10 @@ html.lenis body {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
   }
+
+  .route-fallback-enter {
+    animation: none;
+  }
 }
 
 @keyframes vtFadeIn {
@@ -531,6 +561,19 @@ html.lenis body {
   to {
     opacity: 1;
   }
+}
+
+@keyframes vtFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.route-fallback-enter {
+  animation: vtFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Costa Rica Flag Smooth Sweep Hover */
@@ -2086,7 +2129,7 @@ main[class*="bg-[#0a0a0a]"] ::selection {
 
 .hero-responsive-scale {
   scale: var(--hero-scale);
-  transform-origin: center;
+  transform-origin: top center;
 }
 
 .bio-focus-scope--hero {
@@ -2119,18 +2162,18 @@ main[class*="bg-[#0a0a0a]"] ::selection {
   }
 }
 
-/* On laptops the expanded bio must not push the CTAs below the fold. Give the
-   column back the top breathing room only while the panel is open. */
-@media (min-width: 1024px) {
+/* On shorter desktops/laptops the expanded bio can push the CTAs below the
+   fold. Gently reclaim top breathing room only on compact viewport heights,
+   never on tall 1080p/2K monitors where everything already fits cleanly. */
+@media (min-width: 1024px) and (max-height: 860px) {
   .hero-section:has(.bio-acc[data-open="true"]) {
-    padding-top: 3svh;
+    padding-top: clamp(120px, 14svh, 152px);
   }
 }
 
-@media (min-width: 1024px) and (max-height: 780px) {
+@media (min-width: 1024px) and (max-height: 740px) {
   .hero-section:has(.bio-acc[data-open="true"]) {
-    justify-content: flex-start;
-    padding-top: 2svh;
+    padding-top: clamp(96px, 12svh, 124px);
   }
 }
 
@@ -2201,14 +2244,14 @@ main[class*="bg-[#0a0a0a]"] ::selection {
      landed image keeps moving after the snapshot hands over. Phones get a
      shorter beat: the same 440ms reads as lag under a thumb. */
   --vt-work-dur: 440ms;
-  --vt-dir-dur: 380ms;
+  --vt-dir-dur: 300ms;
 }
 
 @media (max-width: 767px) {
   :root {
     --work-dur-hero: 340ms;
     --vt-work-dur: 340ms;
-    --vt-dir-dur: 300ms;
+    --vt-dir-dur: 250ms;
   }
 }
 

@@ -1,7 +1,7 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import TransitionLink from "@/components/ui/TransitionLink";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 interface AboutPageProps {
@@ -28,14 +28,15 @@ export default function AboutPage({ lang }: AboutPageProps) {
       <main id="main-content" className="bg-grayscale-1">
         <div className="max-w-xl mx-auto px-6 sm:px-0 pt-28 pb-6 flex flex-col gap-10">
           <div>
-            <Link
+            <TransitionLink
               to={isEs ? "/es/" : "/"}
+              resetScrollMemory
               data-cuelume-hover="tick"
               className="inline-flex items-center gap-1 text-xs font-mono text-grayscale-10 hover:text-grayscale-12 transition-colors select-none"
             >
               <span>←</span>
               <span>{isEs ? "Inicio" : "Home"}</span>
-            </Link>
+            </TransitionLink>
           </div>
 
           <section className="flex flex-col gap-3.5">
@@ -214,12 +215,12 @@ export default function AboutPage({ lang }: AboutPageProps) {
                         GitHub
                       </a>
                       . También puedes ponerte en contacto a través de la{" "}
-                      <Link
+                      <TransitionLink
                         to="/es/contact"
                         className="text-grayscale-12 underline underline-offset-4 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                       >
                         página de contacto
-                      </Link>
+                      </TransitionLink>
                       .
                     </p>
                   </>
@@ -255,12 +256,12 @@ export default function AboutPage({ lang }: AboutPageProps) {
                         GitHub
                       </a>
                       . You can also get in touch through the{" "}
-                      <Link
+                      <TransitionLink
                         to="/contact"
                         className="text-grayscale-12 underline underline-offset-4 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                       >
                         contact page
-                      </Link>
+                      </TransitionLink>
                       .
                     </p>
                   </>

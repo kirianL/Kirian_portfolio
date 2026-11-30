@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useEffect, useMemo, useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import TransitionLink from "@/components/ui/TransitionLink";
 
 const GLYPHS = "01!@#$%^&*~_+-=<>?/\\[]{}AaBbCcDdEeFfGgHh";
 const DISCORD_USER_ID = "609201692935847978";
@@ -923,29 +924,26 @@ export default function Footer() {
 
       {/* Trust Anchor Navigation */}
       <div className="flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-mono text-grayscale-11 pt-1">
-        <Link
+        <TransitionLink
           to={isEs ? "/es/about" : "/about"}
-          
           className="hover:text-grayscale-12 transition-colors"
         >
           {isEs ? "Sobre mí" : "About"}
-        </Link>
+        </TransitionLink>
         <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
-        <Link
+        <TransitionLink
           to={isEs ? "/es/privacy" : "/privacy"}
-          
           className="hover:text-grayscale-12 transition-colors"
         >
           {isEs ? "Privacidad" : "Privacy"}
-        </Link>
+        </TransitionLink>
         <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
-        <Link
+        <TransitionLink
           to={isEs ? "/es/contact" : "/contact"}
-          
           className="hover:text-grayscale-12 transition-colors"
         >
           {isEs ? "Contacto" : "Contact"}
-        </Link>
+        </TransitionLink>
         <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
         <a
           href="/llms.txt"

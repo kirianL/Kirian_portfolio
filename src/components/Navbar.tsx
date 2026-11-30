@@ -1,7 +1,8 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import SoundToggle from "@/components/ui/SoundToggle";
+import TransitionLink from "@/components/ui/TransitionLink";
 
 const navLabelsMap = {
   en: {
@@ -106,9 +107,10 @@ export default function Navbar() {
       >
         <div className="max-w-2xl mx-auto px-4 sm:px-0 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           {/* Brand / Logo Link */}
-          <Link
+          <TransitionLink
             id="nav-brand-logo"
             to={homePath}
+            resetScrollMemory
             data-cuelume-press="page"
             data-cuelume-release="release"
             className="flex items-center gap-2 group text-xs sm:text-sm font-semibold tracking-tight text-grayscale-12 hover:text-accent-9 transition-colors shrink-0"
@@ -121,12 +123,12 @@ export default function Navbar() {
               height={32}
               className="w-6 h-6 sm:w-8 sm:h-8 aspect-square object-contain dark:invert transition-transform group-hover:scale-105 shrink-0"
             />
-          </Link>
+          </TransitionLink>
 
           {/* Nav Links + Language Selector */}
           <div className="flex items-center gap-1.5 sm:gap-5 min-w-0">
             <div className="hidden sm:flex items-center gap-4 text-[12.5px] font-medium text-grayscale-11 shrink-0">
-              <Link
+              <TransitionLink
                 id="nav-link-projects"
                 to={`${localePrefix}/projects`}
                 data-cuelume-press="page"
@@ -138,8 +140,8 @@ export default function Navbar() {
                 }`}
               >
                 {navLabels.projects}
-              </Link>
-              <Link
+              </TransitionLink>
+              <TransitionLink
                 id="nav-link-contact"
                 to={`${localePrefix}/contact`}
                 data-cuelume-press="page"
@@ -151,7 +153,7 @@ export default function Navbar() {
                 }`}
               >
                 {navLabels.contact}
-              </Link>
+              </TransitionLink>
               <a
                 id="nav-link-agency"
                 href="https://sorinlabs.dev"
@@ -239,9 +241,11 @@ export default function Navbar() {
 
               {/* Language Selector */}
               <div className="flex items-center gap-0.5 font-mono text-[10px] text-grayscale-10 bg-grayscale-2/60 p-0.5 rounded-lg border border-grayscale-3/40 shrink-0">
-                <Link
+                <TransitionLink
                   id="lang-btn-en"
                   to={enPath}
+                  transitionDir="fade"
+                  preserveScroll
                   onClick={handleLangSwitch}
                   data-lang-switch=""
                   data-cuelume-toggle=""
@@ -254,10 +258,12 @@ export default function Navbar() {
                   }`}
                 >
                   EN
-                </Link>
-                <Link
+                </TransitionLink>
+                <TransitionLink
                   id="lang-btn-es"
                   to={esPath}
+                  transitionDir="fade"
+                  preserveScroll
                   onClick={handleLangSwitch}
                   data-lang-switch=""
                   data-cuelume-toggle=""
@@ -286,7 +292,7 @@ export default function Navbar() {
                     </svg>
                     <span className="cr-flag-sheen" />
                   </span>
-                </Link>
+                </TransitionLink>
               </div>
 
               {/* Mobile Hamburger Button */}
@@ -328,7 +334,7 @@ export default function Navbar() {
           aria-label={isEs ? "Navegación móvil" : "Mobile navigation"}
           className="flex flex-col"
         >
-          <Link
+          <TransitionLink
             id="mobile-nav-projects"
             to={`${localePrefix}/projects`}
             onClick={() => setMenuOpen(false)}
@@ -341,9 +347,9 @@ export default function Navbar() {
               {navLabels.projects}
             </span>
             <span className="mobile-menu-dot" aria-hidden="true" />
-          </Link>
+          </TransitionLink>
 
-          <Link
+          <TransitionLink
             id="mobile-nav-contact"
             to={`${localePrefix}/contact`}
             onClick={() => setMenuOpen(false)}
@@ -356,7 +362,7 @@ export default function Navbar() {
               {navLabels.contact}
             </span>
             <span className="mobile-menu-dot" aria-hidden="true" />
-          </Link>
+          </TransitionLink>
 
           <a
             id="mobile-nav-agency"

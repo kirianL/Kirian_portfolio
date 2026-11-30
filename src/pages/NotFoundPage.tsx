@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import TransitionLink from "@/components/ui/TransitionLink";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
 export default function NotFoundPage() {
@@ -23,8 +24,9 @@ export default function NotFoundPage() {
     <main id="main-content" className="bg-grayscale-1 min-h-[100svh]">
       <div className="max-w-2xl mx-auto px-6 py-12 sm:py-24">
         <header className="flex flex-col items-start gap-5 pb-6">
-          <Link
+          <TransitionLink
             to={isEs ? "/es/" : "/"}
+            resetScrollMemory
             data-cuelume-hover="tick"
             data-cuelume-press="page"
             className="inline-flex items-center gap-1.5 text-xs text-grayscale-11 hover:text-grayscale-12 transition-colors group"
@@ -46,7 +48,7 @@ export default function NotFoundPage() {
               <path d="M19 12H5" />
             </svg>
             {isEs ? "Inicio" : "Home"}
-          </Link>
+          </TransitionLink>
 
           <h1 className="text-grayscale-12 font-medium text-base leading-relaxed">
             {isEs ? "Página no encontrada" : "Page not found"}

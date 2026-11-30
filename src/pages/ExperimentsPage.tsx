@@ -1,6 +1,5 @@
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
-import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import HeroNavLinks from "@/components/hero/HeroNavLinks";
 import SoundToggle from "@/components/ui/SoundToggle";
 import SpriteStackCanvas, {
@@ -9,6 +8,7 @@ import SpriteStackCanvas, {
   type LightingMode,
   type TimeOfDay,
 } from "@/components/experiments/SpriteStackCanvas";
+import { dictionaries } from "@/data/data";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { playSound } from "@/lib/sound";
 
@@ -43,6 +43,7 @@ function getCostaRicaTimeState(): { label: string; period: TimeOfDay } {
 
 export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   const isEs = lang === "es";
+  const twitterUrl = dictionaries[isEs ? "ES" : "EN"].contact.twitter;
 
   useDocumentMeta({
     title: isEs ? "Experimentos | Kirian Luna" : "Experiments | Kirian Luna",
@@ -186,16 +187,24 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   return (
     <main
       id="main-content"
-      className="relative w-full min-h-[100svh] bg-[#0a0a0a] text-[#f5f5f5] overflow-x-clip"
+      className="relative z-10 w-full min-h-[100svh] bg-transparent text-[#f5f5f5] overflow-x-clip"
     >
-      <section className="hero-section relative min-h-[100svh] w-full flex flex-col justify-center items-center pt-[18svh] lg:pt-[12svh] pb-12">
-        <RedDitherBanner />
-
-        <div className="bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 pt-4 pb-4 sm:pb-6 flex flex-col">
-          {/* Minimalist top bar (nav left, sound toggle right) */}
-          <div className="flex items-center justify-between gap-3 sm:gap-4 mb-6">
+      <section className="hero-section relative min-h-[100svh] w-full flex flex-col justify-start items-center pt-[clamp(144px,21svh,276px)] pb-12">
+        <div className="bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 py-4 sm:py-6 flex flex-col">
+          {/* Minimalist top bar matching CentralHero geometry */}
+          <div className="flex items-center justify-between gap-3 sm:gap-4 min-h-[18px] mb-8 sm:mb-10">
             <HeroNavLinks lang={isEs ? "ES" : "EN"} active="labs" />
-            <SoundToggle lang={isEs ? "ES" : "EN"} variant="hero" />
+            <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+              <a
+                href={twitterUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-hero-sans text-[13px] sm:text-[14px] leading-none text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200"
+              >
+                twitter
+              </a>
+              <SoundToggle lang={isEs ? "ES" : "EN"} variant="hero" />
+            </div>
           </div>
 
           {/* Editorial Title + Minimal Experiment Switcher */}

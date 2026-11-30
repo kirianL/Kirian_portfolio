@@ -1,5 +1,7 @@
 import * as React from "react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+
+const SHADER_EPOCH = typeof performance !== "undefined" ? performance.now() : 0;
 
 const VS = `#version 300 es
 in vec2 aPosition;
@@ -120,7 +122,7 @@ void main() {
 export default function RedDitherBanner() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -128,7 +130,7 @@ export default function RedDitherBanner() {
       alpha: false,
       antialias: false,
       powerPreference: "low-power",
-      desynchronized: true,
+      preserveDrawingBuffer: true,
     });
     if (!gl) return;
 
@@ -205,7 +207,7 @@ export default function RedDitherBanner() {
     const draw = (now: number) => {
       if (!visible) return;
       gl.useProgram(prog);
-      gl.uniform1f(uTime, reducedMotion ? 12.0 : (now - start) * 0.001);
+      gl.uniform1f(uTime, reducedMotion ? 12.0 : (now - SHADER_EPOCH) * 0.001);
       gl.uniform2f(uRes, cssW, cssH);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       if (!reducedMotion) {
@@ -227,9 +229,14 @@ export default function RedDitherBanner() {
     );
     io.observe(canvas);
 
-    if (reducedMotion) {
-      draw(start);
-    } else {
+    // Render the opening frame synchronously before first paint so View Transition
+    // snapshots capture the live shader instead of an empty black canvas.
+    gl.useProgram(prog);
+    gl.uniform1f(uTime, reducedMotion ? 12.0 : (start - SHADER_EPOCH) * 0.001);
+    gl.uniform2f(uRes, cssW, cssH);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    if (!reducedMotion) {
       rafId = requestAnimationFrame(draw);
     }
 

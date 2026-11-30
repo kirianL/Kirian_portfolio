@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import TransitionLink from "@/components/ui/TransitionLink";
 import { dictionaries } from "@/data/data";
 
 type ProjectFilter = "Personal" | "SorinLabs";
@@ -469,7 +470,7 @@ export default function ProjectsSection() {
 
         {!isProjectsPage && (
           <div className="flex justify-center w-full mt-7 px-1">
-            <Link
+            <TransitionLink
               to={isEs ? "/es/projects" : "/projects"}
               data-cuelume-press=""
               data-cuelume-release=""
@@ -489,7 +490,7 @@ export default function ProjectsSection() {
                   d="M14 5l7 7m0 0l-7 7m7-7H3"
                 />
               </svg>
-            </Link>
+            </TransitionLink>
           </div>
         )}
       </div>

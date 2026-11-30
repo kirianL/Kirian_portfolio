@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import TransitionLink from "@/components/ui/TransitionLink";
 import { prefetchRoute, useTrajectoryPrefetch } from "@/lib/prefetch";
 
 export interface HeroNavLinksProps {
@@ -57,17 +57,18 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
       aria-label={isEs ? "Navegación principal" : "Primary navigation"}
       className="flex items-center gap-x-3 sm:gap-x-4 min-w-0"
     >
-      <Link
+      <TransitionLink
         to={homeHref}
+        resetScrollMemory
         data-cuelume-press="page"
         onClick={handleHomeClick}
         aria-current={active === "home" ? "page" : undefined}
         className={`${baseLinkClass} ${active === "home" ? activeClass : inactiveClass}`}
       >
         {isEs ? "Inicio" : "Home"}
-      </Link>
+      </TransitionLink>
 
-      <Link
+      <TransitionLink
         to={projectsHref}
         ref={projectsRef as React.Ref<HTMLAnchorElement>}
         onFocus={onProjectsFocus}
@@ -77,9 +78,9 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
         className={`${baseLinkClass} ${active === "projects" ? activeClass : inactiveClass}`}
       >
         {isEs ? "Proyectos" : "Projects"}
-      </Link>
+      </TransitionLink>
 
-      <Link
+      <TransitionLink
         to={labsHref}
         ref={labsRef as React.Ref<HTMLAnchorElement>}
         onFocus={onLabsFocus}
@@ -89,7 +90,7 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
         className={`${baseLinkClass} ${active === "labs" ? activeClass : inactiveClass}`}
       >
         Labs
-      </Link>
+      </TransitionLink>
 
       <a
         href={agencyHref}

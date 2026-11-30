@@ -55,6 +55,7 @@ import ULatinaNote from "@/components/hero/ULatinaNote";
 import { getViewerTimeZone, getCountryCodeFromTimeZone } from "@/lib/viewer-locale";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playPencilStroke, stopPencilStroke } from "@/lib/sound";
+import { isReturningFlight } from "@/lib/viewTransition";
 
 function getPencilStrokeDurationMs(mark?: string): number {
   if (mark === "underline") return 230;
@@ -531,7 +532,10 @@ export default function CentralHero({
   const [gameIconColor, setGameIconColor] = useState("#ff4655");
   const [bioOpen, setBioOpen] = useState(false);
 
-  const skipReveal = React.useMemo(() => heroRevealedOnce, []);
+  const skipReveal = React.useMemo(
+    () => heroRevealedOnce || isReturningFlight(),
+    [],
+  );
   React.useEffect(() => {
     heroRevealedOnce = true;
   }, []);
@@ -832,7 +836,7 @@ export default function CentralHero({
       <div className="bio-dimmer" aria-hidden="true" />
 
       {/* Minimalist top bar (inline editorial nav left, social + sound right) */}
-      <div ref={topBarRef} className="flex items-center justify-between gap-3 sm:gap-4 mb-8 sm:mb-10">
+      <div ref={topBarRef} className="flex items-center justify-between gap-3 sm:gap-4 min-h-[18px] mb-8 sm:mb-10">
         <HeroNavLinks lang={lang} active="home" />
         <div className="flex items-center gap-3 sm:gap-4 shrink-0">
           <a

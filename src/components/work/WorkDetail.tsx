@@ -9,7 +9,7 @@ import GridRevealImage from "@/components/ui/GridRevealImage";
 import { workImageColor } from "@/data/workColors";
 import { getWorkSections } from "@/data/workSections";
 import { readRememberedScroll } from "@/lib/scrollMemory";
-import { navigateWithTransition } from "@/lib/viewTransition";
+import { isTouchPrimary, navigateWithTransition } from "@/lib/viewTransition";
 import { warmImage } from "@/lib/warmImage";
 import { readWorkNavState, workOpenedFromWork } from "@/lib/workNav";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
@@ -309,11 +309,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
   // With a View Transition the browser itself flies the carousel thumbnail
   // into this hero, so the CSS "settle" entrance would double-animate it.
   // Touch / mobile devices skip view transitions, so they always use clean settle / ready.
-  const isTouch =
-    typeof window !== "undefined" &&
-    (window.matchMedia?.("(pointer: coarse)").matches ||
-      "ontouchstart" in window ||
-      navigator.maxTouchPoints > 0);
+  const isTouch = isTouchPrimary();
 
   const supportsViewTransition =
     !isTouch &&

@@ -1,4 +1,19 @@
 import { flushSync } from "react-dom";
+import { isRouteLoaded, preloadRoute } from "@/lib/prefetch";
+
+/**
+ * True only on touch-first devices without a fine pointer (phones/tablets).
+ * Prevents false-positives on Windows touchscreen laptops where maxTouchPoints > 0.
+ */
+export function isTouchPrimary(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return (
+    window.matchMedia("(pointer: coarse)").matches &&
+    !window.matchMedia("(any-pointer: fine)").matches
+  );
+}
 
 /**
  * Mark the element that should fly between pages. View-transition names must
@@ -86,7 +101,7 @@ export interface TransitionOptions {
    * is off-screen (returning to the carousel from the bottom of a case study)
    * can never be flown down across the page.
    */
-  dir?: "next" | "prev" | "fade";
+  dir?: "next" | "prev" | "fade" | "page";
   /**
    * Selector the incoming route must contain before it is captured. Only the
    * shared-card path needs to wait for a mount; a POP navigation renders in a
@@ -250,14 +265,10 @@ export function navigateWithTransition(
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // On touch / mobile devices (especially iOS Safari), morphing the shared card
-  // into the hero creates ghost rect artifacts and glitches with dynamic viewports.
+  // On touch-primary phones/tablets (without a fine pointer), morphing the shared
+  // card creates ghost rect artifacts and glitches with dynamic viewports.
   // Fall back to clean, instant native navigation without the flight.
-  const isTouch =
-    typeof window !== "undefined" &&
-    (window.matchMedia?.("(pointer: coarse)").matches ||
-      "ontouchstart" in window ||
-      navigator.maxTouchPoints > 0);
+  const isTouch = isTouchPrimary();
 
   if (typeof doc.startViewTransition !== "function" || reduce || isTouch) {
     navigate();
@@ -273,13 +284,13 @@ export function navigateWithTransition(
     : null;
   const awaitSelector = options.awaitSelector ?? null;
   pendingSharedHref = sharedHref;
-  // A return is a restored page: its copy is already complete when captured,
-  // so nothing is revealed again after the flight. Going back to the previous
-  // detail is exactly that, so it gets the same treatment.
+  // A return or page swap is a complete page: its copy is already ready when
+  // captured, so nothing is held behind the flight reveal gate.
   returningFlight =
     sharedHref !== null ||
     options.dir === "prev" ||
-    options.dir === "fade";
+    options.dir === "fade" ||
+    options.dir === "page";
   let ended = false;
   let capTimer = 0;
 
@@ -345,7 +356,7 @@ export function navigateWithTransition(
       parkAt(targetY);
       // The hero is painted from the full-resolution file: without this the
       // snapshot is the dark plate behind an undecoded image.
-      await waitForPaint(hasDir ? 320 : 420);
+      await waitForPaint(hasDir ? 240 : 420);
       if (hasDir) return;
       // Card -> detail: hand the flight to the hero capture, which is both the
       // sharper frame and the one that matches where the image lands — the card
@@ -370,4 +381,29 @@ export function navigateWithTransition(
     navigate();
     if (typeof options.scrollY === "number") parkAt(options.scrollY);
   }
+}
+
+/**
+ * Run a smooth page-level transition, ensuring lazy route chunks are loaded
+ * before `startViewTransition` takes its incoming snapshot.
+ */
+export function navigatePageWithTransition(
+  navigate: () => void,
+  to: string,
+  options?: {
+    scrollY?: number;
+    dir?: "page" | "fade" | "next" | "prev";
+  },
+): void {
+  const dir = options?.dir ?? "page";
+  const scrollY = options?.scrollY ?? 0;
+
+  if (isRouteLoaded(to)) {
+    navigateWithTransition(navigate, { dir, scrollY });
+    return;
+  }
+
+  void preloadRoute(to, 450).then(() => {
+    navigateWithTransition(navigate, { dir, scrollY });
+  });
 }

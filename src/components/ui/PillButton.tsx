@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import TransitionLink from "@/components/ui/TransitionLink";
 import { prefetchRoute, useTrajectoryPrefetch } from "@/lib/prefetch";
 
 interface PillButtonProps {
@@ -59,7 +59,7 @@ export default function PillButton({
     }
 
     return (
-      <Link
+      <TransitionLink
         to={href}
         ref={prefetchRef as React.Ref<HTMLAnchorElement>}
         aria-label={ariaLabel}
@@ -70,7 +70,7 @@ export default function PillButton({
         className={classes}
       >
         {children}
-      </Link>
+      </TransitionLink>
     );
   }
 

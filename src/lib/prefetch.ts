@@ -4,31 +4,75 @@ import * as React from "react";
 // Route chunk prefetcher
 // ---------------------------------------------------------------------------
 
-const prefetchedRoutes = new Set<string>();
+const routePromises = new Map<string, Promise<unknown>>();
+const loadedRoutes = new Set<string>();
 
-export function prefetchRoute(path: string): void {
-  if (typeof path !== "string" || path.length === 0) return;
-
-  let normalized = path.replace(/\/+$/, "");
+function normalizeRouteKey(path: string): string {
+  if (typeof path !== "string" || path.length === 0) return "/";
+  const base = path.split(/[?#]/, 1)[0] || "/";
+  let normalized = base.replace(/\/+$/, "");
   if (normalized === "") normalized = "/";
 
   // Strip a leading /es prefix so /es/projects matches /projects, etc.
-  let p = normalized;
-  if (p === "/es") p = "/";
-  else if (p.startsWith("/es/")) p = p.slice(3);
+  if (normalized === "/es") return "/";
+  if (normalized.startsWith("/es/")) {
+    return normalized.slice(3) || "/";
+  }
+  return normalized;
+}
 
-  let loader: (() => Promise<unknown>) | null = null;
-  if (p === "/projects") loader = () => import("@/pages/ProjectsPage");
-  else if (p === "/about") loader = () => import("@/pages/AboutPage");
-  else if (p === "/experiments" || p === "/experimentos")
-    loader = () => import("@/pages/ExperimentsPage");
+function getRouteLoader(key: string): (() => Promise<unknown>) | null {
+  if (key === "/projects") return () => import("@/pages/ProjectsPage");
+  if (key === "/about") return () => import("@/pages/AboutPage");
+  if (key === "/experiments" || key === "/experimentos") {
+    return () => import("@/pages/ExperimentsPage");
+  }
+  return null;
+}
 
-  if (!loader) return;
-  if (prefetchedRoutes.has(p)) return;
-  prefetchedRoutes.add(p);
-  loader().catch(() => {
-    prefetchedRoutes.delete(p);
-  });
+export function isRouteLoaded(path: string): boolean {
+  const key = normalizeRouteKey(path);
+  return getRouteLoader(key) === null || loadedRoutes.has(key);
+}
+
+export function preloadRoute(path: string, timeoutMs = 450): Promise<void> {
+  if (typeof path !== "string" || path.length === 0) return Promise.resolve();
+
+  const key = normalizeRouteKey(path);
+  const loader = getRouteLoader(key);
+  if (!loader || loadedRoutes.has(key)) return Promise.resolve();
+
+  let promise = routePromises.get(key);
+  if (!promise) {
+    promise = loader().then(
+      (mod) => {
+        loadedRoutes.add(key);
+        return mod;
+      },
+      (err) => {
+        routePromises.delete(key);
+        throw err;
+      },
+    );
+    routePromises.set(key, promise);
+  }
+
+  const settled = promise.then(
+    () => undefined,
+    () => undefined,
+  );
+  if (typeof window === "undefined" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return settled;
+  }
+  return Promise.race([
+    settled,
+    new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs)),
+  ]);
+}
+
+export function prefetchRoute(path: string): void {
+  if (typeof path !== "string" || path.length === 0) return;
+  void preloadRoute(path, Infinity);
 }
 
 // ---------------------------------------------------------------------------

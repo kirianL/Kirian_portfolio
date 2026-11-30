@@ -28,3 +28,19 @@ export function readRememberedScroll(path: string): number | null {
     return null;
   }
 }
+
+export function clearRememberedScroll(path: string): void {
+  try {
+    const clean = path.split(/[?#]/, 1)[0] || "/";
+    sessionStorage.removeItem(PREFIX + clean);
+    if (clean === "/es/") {
+      sessionStorage.removeItem(PREFIX + "/es");
+    } else if (clean === "/es") {
+      sessionStorage.removeItem(PREFIX + "/es/");
+    } else if (clean.length > 1 && clean.endsWith("/")) {
+      sessionStorage.removeItem(PREFIX + clean.replace(/\/+$/, ""));
+    }
+  } catch {
+    /* storage blocked */
+  }
+}

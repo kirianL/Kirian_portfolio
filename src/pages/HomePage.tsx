@@ -1,6 +1,5 @@
 import * as React from "react";
 import { playSound } from "@/lib/sound";
-import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import CentralHero from "@/components/hero/CentralHero";
 import SelectedWorkCarousel from "@/components/home/SelectedWorkCarousel";
 import WorkHistorySection from "@/components/home/WorkHistorySection";
@@ -67,11 +66,10 @@ export default function HomePage({ lang }: HomePageProps) {
   return (
     <main
       id="main-content"
-      className="relative w-full bg-[#0a0a0a] text-[#f5f5f5] overflow-x-clip"
+      className="relative z-10 w-full bg-transparent text-[#f5f5f5] overflow-x-clip"
     >
-      {/* First Viewport: Dithered Banner + Centered Hero */}
-      <section className="hero-section relative min-h-[100svh] w-full flex flex-col justify-center items-center pt-[22svh] lg:pt-[13svh] pb-10">
-        <RedDitherBanner />
+      {/* First Viewport: Top-anchored Hero below persistent dither banner */}
+      <section className="hero-section relative min-h-[100svh] w-full flex flex-col justify-start items-center pt-[clamp(144px,21svh,276px)] pb-10">
         <CentralHero
           lang={isEs ? "ES" : "EN"}
           name={data.name}
