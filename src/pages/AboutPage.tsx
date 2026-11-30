@@ -54,7 +54,13 @@ export default function AboutPage({ lang }: AboutPageProps) {
   // Same choreography as Labs and the home hero: the card, title and bio rise
   // in the order the eye travels down the column. Sections below the fold wait
   // for the viewport instead of playing before they are seen.
-  const skipReveal = useMemo(() => aboutRevealedOnce, []);
+  const isMobileViewport =
+    typeof window !== "undefined" &&
+    window.matchMedia("(max-width: 767px)").matches;
+  // On desktop the reveal plays only on the first visit of the session (like
+  // Labs). On mobile the user wants the entrance animation to replay every
+  // time they move between navbar pages, so the restriction is lifted there.
+  const skipReveal = useMemo(() => (isMobileViewport ? false : aboutRevealedOnce), []);
   useEffect(() => {
     aboutRevealedOnce = true;
   }, []);
