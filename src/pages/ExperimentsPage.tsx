@@ -65,10 +65,9 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   // Same choreography as the home hero, played only on the first Labs visit of
   // the session: title split into words, then subtitle, selector, stage and
   // controls rising in the order the eye travels down the column.
-  const skipReveal = React.useMemo(() => labsRevealedOnce, []);
-  React.useEffect(() => {
-    labsRevealedOnce = true;
-  }, []);
+  // The entrance animation always plays on every visit, on every device, so
+  // Labs feels consistent with the rest of the site.
+  const skipReveal = React.useMemo(() => false, []);
 
   const titleRef = useLineReveal<HTMLHeadingElement>({
     unit: "words",
