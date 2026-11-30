@@ -63,7 +63,7 @@ export default function AboutPolaroid({
           aria-label={`${isEs ? "Ampliar foto" : "Open photo"}: ${photo.caption}`}
           className="block w-full rounded-[6px] bg-[#ede9e0] p-[6px] sm:p-[7px] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,transform] duration-200 active:scale-[0.98] cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
         >
-          <span className="block relative aspect-[4/4.3] w-full overflow-hidden rounded-[2px] bg-[#141414]">
+          <span className="block relative aspect-[3/4] w-full overflow-hidden rounded-[2px] bg-[#141414]">
             <img
               src={photo.src}
               alt={photo.alt}

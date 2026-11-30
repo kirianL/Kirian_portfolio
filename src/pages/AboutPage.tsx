@@ -184,10 +184,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
         <div className="border-t border-white/[0.07] pt-14 sm:pt-16 flex flex-col gap-16 sm:gap-20">
           {/* Row 2: Campus & Graduation + Path */}
           <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-            <div className="relative flex items-center justify-center md:justify-end min-h-[185px] order-2 md:order-1">
-              <div className="relative w-[225px] h-[175px]">
-                {renderPolaroid(0, -5, "absolute left-0 top-1 w-[124px] z-10")}
-                {renderPolaroid(1, 4.5, "absolute right-0 top-5 w-[124px] z-20")}
+            <div className="relative flex items-center justify-center md:justify-end min-h-[200px] order-2 md:order-1">
+              <div className="relative w-[260px] h-[210px] sm:w-[225px] sm:h-[175px]">
+                {renderPolaroid(0, -5, "absolute left-0 top-1 w-[140px] sm:w-[124px] z-10")}
+                {renderPolaroid(1, 4.5, "absolute right-0 top-5 w-[140px] sm:w-[124px] z-20")}
               </div>
             </div>
 
@@ -265,10 +265,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
 
           {/* Row 3: Dog & Limón + Outside of work */}
           <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-            <div className="relative flex items-center justify-center md:justify-end min-h-[190px] order-2 md:order-1">
-              <div className="relative w-[225px] h-[180px]">
-                {renderPolaroid(2, -4.5, "absolute left-0 top-0 w-[124px] z-10")}
-                {renderPolaroid(3, 5, "absolute right-0 top-6 w-[124px] z-20")}
+            <div className="relative flex items-center justify-center md:justify-end min-h-[210px] order-2 md:order-1">
+              <div className="relative w-[260px] h-[215px] sm:w-[225px] sm:h-[180px]">
+                {renderPolaroid(2, -4.5, "absolute left-0 top-0 w-[140px] sm:w-[124px] z-10")}
+                {renderPolaroid(3, 5, "absolute right-0 top-6 w-[140px] sm:w-[124px] z-20")}
               </div>
             </div>
 
