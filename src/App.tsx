@@ -18,6 +18,7 @@ import WorkDetail from "@/components/work/WorkDetail";
 
 const ProjectsPage = lazy(() => import("@/pages/ProjectsPage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
+const ExperimentsPage = lazy(() => import("@/pages/ExperimentsPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
 function initPostHogOnce() {
@@ -318,6 +319,14 @@ export default function App() {
           <Route path="/about/" element={<AboutPage lang="en" />} />
           <Route path="/es/about" element={<AboutPage lang="es" />} />
           <Route path="/es/about/" element={<AboutPage lang="es" />} />
+          <Route path="/experimentos" element={<ExperimentsPage lang="es" />} />
+          <Route path="/experimentos/" element={<ExperimentsPage lang="es" />} />
+          <Route path="/es/experimentos" element={<ExperimentsPage lang="es" />} />
+          <Route path="/es/experimentos/" element={<ExperimentsPage lang="es" />} />
+          <Route path="/experiments" element={<ExperimentsPage lang="es" />} />
+          <Route path="/experiments/" element={<ExperimentsPage lang="es" />} />
+          <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
+          <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
