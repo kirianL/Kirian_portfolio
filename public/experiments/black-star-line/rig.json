@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "bounds": {
+    "w": 118,
+    "l": 172,
+    "h": 64
+  },
+  "center": [
+    58.5,
+    85.5,
+    0.0
+  ],
+  "parts": [
+    {
+      "name": "street_base",
+      "w": 97,
+      "l": 151,
+      "h": 9,
+      "offset": [
+        10.0,
+        10.0,
+        0.0
+      ],
+      "pivot": [
+        58.5,
+        85.5,
+        0.0
+      ],
+      "axis": null,
+      "slices": "street_base_slices.png",
+      "voxels": 67161,
+      "normals": "street_base_normals.png"
+    },
+    {
+      "name": "bsl_ground_floor",
+      "w": 82,
+      "l": 133,
+      "h": 21,
+      "offset": [
+        15.0,
+        20.0,
+        5.0
+      ],
+      "pivot": [
+        56.0,
+        86.5,
+        5.0
+      ],
+      "axis": null,
+      "slices": "bsl_ground_floor_slices.png",
+      "voxels": 173643,
+      "normals": "bsl_ground_floor_normals.png",
+      "emissive": "bsl_ground_floor_emissive.png",
+      "materials": "bsl_ground_floor_materials.png"
+    },
+    {
+      "name": "bsl_upper_hall",
+      "w": 75,
+      "l": 133,
+      "h": 22,
+      "offset": [
+        22.0,
+        20.0,
+        26.0
+      ],
+      "pivot": [
+        59.5,
+        86.5,
+        26.0
+      ],
+      "axis": null,
+      "slices": "bsl_upper_hall_slices.png",
+      "voxels": 173074,
+      "normals": "bsl_upper_hall_normals.png",
+      "emissive": "bsl_upper_hall_emissive.png",
+      "materials": "bsl_upper_hall_materials.png"
+    },
+    {
+      "name": "bsl_roof",
+      "w": 82,
+      "l": 143,
+      "h": 11,
+      "offset": [
+        19.0,
+        15.0,
+        48.0
+      ],
+      "pivot": [
+        60.0,
+        86.5,
+        48.0
+      ],
+      "axis": null,
+      "slices": "bsl_roof_slices.png",
+      "voxels": 84696,
+      "normals": "bsl_roof_normals.png",
+      "materials": "bsl_roof_materials.png"
+    }
+  ]
+}

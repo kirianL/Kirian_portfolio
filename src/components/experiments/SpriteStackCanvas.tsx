@@ -1,7 +1,10 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
+export type ExperimentId = "ps1" | "black-star-line" | "ornata";
 export type LightingMode = "neon" | "studio" | "flat";
+export type TimeOfDay = "day" | "sunset" | "night";
+export type ChromaMode = "razer" | "spectrum" | "reactive" | "miami";
 
 export interface SpriteStackMeta {
   partsCount: number;
@@ -11,14 +14,21 @@ export interface SpriteStackMeta {
 
 export interface SpriteStackCanvasProps {
   basePath?: string;
+  experiment?: ExperimentId;
   autoRotate?: boolean;
   lightingMode?: LightingMode;
   explode?: number;
   lidOpen?: boolean;
   powerOn?: boolean;
   channel?: number;
+  timeOfDay?: TimeOfDay;
+  fireMode?: boolean;
+  chromaMode?: ChromaMode;
+  wristRestAttached?: boolean;
+  demoTrigger?: number;
   className?: string;
   onMetaLoaded?: (meta: SpriteStackMeta) => void;
+  onKeyActivity?: (label: string) => void;
 }
 
 interface RigPartManifest {
@@ -92,6 +102,26 @@ const BAYER4 = new Uint8Array([
   15, 7, 13, 5,
 ]);
 
+const BSL_FLAME_ANCHORS: ReadonlyArray<{
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  part: "bsl_upper_hall" | "bsl_roof";
+  phase: number;
+}> = [
+  { x: 49, y: 143.5, z: 38.5, h: 7, part: "bsl_upper_hall", phase: 0.4 },
+  { x: 63, y: 143.5, z: 38.5, h: 9, part: "bsl_upper_hall", phase: 1.9 },
+  { x: 77, y: 143.5, z: 39.0, h: 10, part: "bsl_upper_hall", phase: 3.1 },
+  { x: 87.5, y: 123, z: 38.5, h: 9, part: "bsl_upper_hall", phase: 4.3 },
+  { x: 87.5, y: 105, z: 38.5, h: 10, part: "bsl_upper_hall", phase: 5.4 },
+  { x: 87.5, y: 87, z: 38.5, h: 11, part: "bsl_upper_hall", phase: 0.9 },
+  { x: 87.5, y: 69, z: 38.5, h: 8, part: "bsl_upper_hall", phase: 2.5 },
+  { x: 70, y: 120, z: 54.5, h: 10, part: "bsl_roof", phase: 1.2 },
+  { x: 62, y: 86, z: 56.5, h: 12, part: "bsl_roof", phase: 3.7 },
+  { x: 54, y: 54, z: 55.5, h: 9, part: "bsl_roof", phase: 5.0 },
+];
+
 const FONT_3X5: Record<string, string[]> = {
   P: ["111", "101", "111", "100", "100"],
   S: ["111", "100", "111", "001", "111"],
@@ -99,10 +129,6 @@ const FONT_3X5: Record<string, string[]> = {
   O: ["111", "101", "101", "101", "111"],
   N: ["101", "111", "111", "101", "101"],
   Y: ["101", "101", "010", "010", "010"],
-  L: ["100", "100", "100", "100", "111"],
-  I: ["111", "010", "010", "010", "111"],
-  V: ["101", "101", "101", "101", "010"],
-  E: ["111", "100", "110", "100", "111"],
   "0": ["111", "101", "101", "101", "111"],
   "1": ["010", "110", "010", "010", "111"],
   "2": ["111", "001", "111", "100", "111"],
@@ -123,6 +149,56 @@ function packRgba(r: number, g: number, b: number, a = 255): number {
 
 function clamp(v: number, lo = 0, hi = 1): number {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+function hsvToRgb(hDeg: number, s: number, v: number): [number, number, number] {
+  const h = ((hDeg % 360) + 360) % 360;
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [
+    Math.round((r + m) * 255),
+    Math.round((g + m) * 255),
+    Math.round((b + m) * 255),
+  ];
+}
+
+function mapCodeToKeyPart(code: string, key: string): { part: string; label: string } {
+  if (code === "KeyW") return { part: "key_w", label: "W" };
+  if (code === "KeyA") return { part: "key_a", label: "A" };
+  if (code === "KeyS") return { part: "key_s", label: "S" };
+  if (code === "KeyD") return { part: "key_d", label: "D" };
+  if (code === "Space") return { part: "key_space", label: "SPACE" };
+  if (code === "Enter") return { part: "key_enter", label: "ENTER" };
+  if (code === "Escape" || /^F\d+$/.test(code) || /PrintScreen|ScrollLock|Pause/.test(code)) {
+    return { part: "keys_fn", label: key.toUpperCase() };
+  }
+  if (/^Digit\d$/.test(code) || /Backquote|Minus|Equal|Backspace/.test(code)) {
+    return { part: "keys_nums", label: key === "Backspace" ? "BKSP" : key.toUpperCase() };
+  }
+  if (/^Arrow/.test(code) || /Insert|Home|PageUp|Delete|End|PageDown/.test(code)) {
+    return { part: "keys_arrows", label: code.replace("Arrow", "").toUpperCase() };
+  }
+  if (/^Numpad/.test(code)) {
+    return { part: "keys_numpad", label: code.replace("Numpad", "NUM ") };
+  }
+  if (
+    /Tab|CapsLock|ShiftLeft|ControlLeft|AltLeft|MetaLeft|KeyQ|KeyE|KeyR|KeyT|KeyF|KeyG|KeyZ|KeyX|KeyC|KeyV/.test(
+      code,
+    )
+  ) {
+    return { part: "keys_alpha_l", label: key.length === 1 ? key.toUpperCase() : code };
+  }
+  return { part: "keys_alpha_r", label: key.length === 1 ? key.toUpperCase() : code };
 }
 
 function drawTextToBuf(
@@ -337,7 +413,6 @@ function updateLiveCrtDecal(
     return;
   }
 
-  // Render target channel into scratchBuf first
   if (staticTimer > 0) {
     const seed = Math.floor(nowMs * 0.06);
     for (let y = 0; y < h; y++) {
@@ -353,7 +428,6 @@ function updateLiveCrtDecal(
       }
     }
   } else if (channel === 1) {
-    // Channel 1: Live animated Hotline Miami top-down room
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < 17; x++) {
         const tx = Math.floor((x - 1) / 3);
@@ -367,7 +441,6 @@ function updateLiveCrtDecal(
       }
       scratchBuf[y * w + 16] = packRgba(46, 224, 238);
     }
-    // VIP bar & room accents
     for (let y = 3; y < 6; y++) {
       for (let x = 32; x < 50; x++) {
         scratchBuf[y * w + x] = y === 4 ? packRgba(92, 238, 255) : packRgba(18, 176, 212);
@@ -378,7 +451,6 @@ function updateLiveCrtDecal(
         scratchBuf[y * w + x] = packRgba(242, 48, 136);
       }
     }
-    // Jacket patrolling character (yellow varsity jacket + cyan sleeves + white/red mask)
     const tSec = nowMs * 0.001;
     const jx = Math.round(30 + Math.sin(tSec * 1.7) * 9);
     const jy = Math.round(18 + Math.cos(tSec * 1.3) * 6);
@@ -392,15 +464,12 @@ function updateLiveCrtDecal(
     scratchBuf[(jy - 1) * w + jx] = packRgba(250, 246, 238);
     scratchBuf[(jy - 2) * w + jx] = packRgba(255, 48, 82);
 
-    // Enemy / neon action flash
-    const flash = Math.sin(tSec * 7.5) > 0.72;
-    if (flash) {
+    if (Math.sin(tSec * 7.5) > 0.72) {
       const fx = jx + (Math.sin(tSec * 1.7) >= 0 ? 4 : -4);
       scratchBuf[jy * w + fx] = packRgba(175, 255, 255);
       scratchBuf[jy * w + fx + (fx > jx ? 1 : -1)] = packRgba(255, 72, 165);
     }
 
-    // HUD top-left live score/timer
     for (let y = 1; y < 8; y++) {
       for (let x = 1; x < 21; x++) scratchBuf[y * w + x] = packRgba(14, 38, 44);
     }
@@ -408,7 +477,6 @@ function updateLiveCrtDecal(
     const secStr = pts < 10 ? `0${pts}` : `${pts}`;
     drawTextToBuf(scratchBuf, w, h, `14:${secStr}`, 2, 2, packRgba(224, 245, 76));
 
-    // Outer cyan frame
     const frameCol = packRgba(42, 218, 232);
     for (let x = 0; x < w; x++) {
       scratchBuf[x] = frameCol;
@@ -419,14 +487,12 @@ function updateLiveCrtDecal(
       scratchBuf[y * w + w - 1] = frameCol;
     }
   } else if (channel === 2) {
-    // Channel 2: Classic PlayStation 1 boot screen
     const pulse = 0.8 + 0.2 * Math.sin(nowMs * 0.004);
     for (let y = 1; y < h - 1; y++) {
       const grad = Math.floor((y / h) * 26);
       const bg = packRgba(14 + (grad >> 1), 16 + (grad >> 1), 32 + grad);
       for (let x = 1; x < w - 1; x++) scratchBuf[y * w + x] = bg;
     }
-    // Pulsing 4-color PS1 logo in center
     const cx = Math.floor(w / 2);
     const cy = 13;
     const red = packRgba(Math.min(255, (230 * pulse) | 0), 48, 62);
@@ -462,17 +528,12 @@ function updateLiveCrtDecal(
       scratchBuf[y * w + w - 1] = frameCol;
     }
   } else {
-    // Channel 0: Original STAGE CLEAR / 14200 PTS + live subtle CRT animations
     scratchBuf.set(baseBuf);
-
-    // Blinking colon in 14:06 every 500ms
     if (Math.floor(nowMs / 500) % 2 === 1) {
       const hudBg = packRgba(16, 48, 54);
       scratchBuf[3 * w + 10] = hudBg;
       scratchBuf[5 * w + 10] = hudBg;
     }
-
-    // Subtle cyan <-> magenta border pulse on modal box
     const mix = 0.5 + 0.5 * Math.sin(nowMs * 0.0045);
     const borderCol = packRgba(
       Math.round(96 + (255 - 96) * mix * 0.65),
@@ -487,19 +548,17 @@ function updateLiveCrtDecal(
       scratchBuf[y * w + 4] = borderCol;
       scratchBuf[y * w + 49] = borderCol;
     }
-
-    // Slow CRT scan bar sweeping down
     const scanY = 1 + (Math.floor(nowMs * 0.016) % (h - 2));
     for (let x = 1; x < w - 1; x++) {
       const c = scratchBuf[scanY * w + x];
-      const r = Math.min(255, (c & 255) + 18);
-      const g = Math.min(255, ((c >> 8) & 255) + 22);
-      const b = Math.min(255, ((c >> 16) & 255) + 24);
-      scratchBuf[scanY * w + x] = packRgba(r, g, b);
+      scratchBuf[scanY * w + x] = packRgba(
+        Math.min(255, (c & 255) + 18),
+        Math.min(255, ((c >> 8) & 255) + 22),
+        Math.min(255, ((c >> 16) & 255) + 24),
+      );
     }
   }
 
-  // CRT Power On / Off collapse animation
   if (powerLevel >= 0.99) {
     liveBuf.set(scratchBuf);
     litMask.fill(1);
@@ -522,11 +581,7 @@ function updateLiveCrtDecal(
       const isEdge = y === y0 || y === y1;
       for (let x = 0; x < w; x++) {
         litMask[y * w + x] = 1;
-        if (isEdge && flashEdge > 0.15) {
-          liveBuf[y * w + x] = beamCol;
-        } else {
-          liveBuf[y * w + x] = scratchBuf[srcY * w + x];
-        }
+        liveBuf[y * w + x] = isEdge && flashEdge > 0.15 ? beamCol : scratchBuf[srcY * w + x];
       }
     }
   } else {
@@ -545,18 +600,27 @@ function updateLiveCrtDecal(
 
 export default function SpriteStackCanvas({
   basePath = "/experiments/ps1-hotline",
+  experiment = "ps1",
   autoRotate = true,
   lightingMode = "neon",
   explode = 0,
   lidOpen = false,
   powerOn = true,
   channel = 0,
+  timeOfDay = "day",
+  fireMode = false,
+  chromaMode = "razer",
+  wristRestAttached = true,
+  demoTrigger = 0,
   className = "",
   onMetaLoaded,
+  onKeyActivity,
 }: SpriteStackCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const offCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onKeyActivityRef = useRef(onKeyActivity);
+  onKeyActivityRef.current = onKeyActivity;
 
   const rigRef = useRef<{
     bounds: { w: number; l: number; h: number };
@@ -569,6 +633,7 @@ export default function SpriteStackCanvas({
   const [size, setSize] = useState({ width: 540, height: 420 });
 
   const stateRef = useRef({
+    experiment,
     yaw: 22,
     velYaw: 0,
     pitch: 30,
@@ -592,37 +657,52 @@ export default function SpriteStackCanvas({
     channel,
     staticTimer: 0,
     remoteFlash: 0,
+    timeOfDay,
+    fireMode,
+    fireMix: fireMode ? 1 : 0,
+    chromaMode,
+    wristRestAttached,
+    wristOffset: wristRestAttached ? 0 : 13,
+    reactiveGlow: 0,
+    heldKeys: new Map<string, number>(),
+    timedKeys: new Map<string, number>(),
+    keyDepth: new Map<string, number>(),
     bloomStart: 0,
     bloomDone: false,
     reducedMotion: false,
   });
 
-  // Trigger CRT static & remote flash on channel change
   const prevChannelRef = useRef(channel);
   if (prevChannelRef.current !== channel) {
     prevChannelRef.current = channel;
-    if (powerOn) {
+    if (powerOn && experiment === "ps1") {
       stateRef.current.staticTimer = 0.24;
       stateRef.current.remoteFlash = 0.22;
     }
   }
 
-  // Trigger remote flash & disc spin pulse on power toggle
   const prevPowerRef = useRef(powerOn);
   if (prevPowerRef.current !== powerOn) {
     prevPowerRef.current = powerOn;
-    stateRef.current.remoteFlash = 0.22;
-    if (powerOn && lidOpen) {
-      stateRef.current.discSpeed = Math.max(stateRef.current.discSpeed, 280);
+    if (experiment === "ps1") {
+      stateRef.current.remoteFlash = 0.22;
+      if (powerOn && lidOpen) {
+        stateRef.current.discSpeed = Math.max(stateRef.current.discSpeed, 280);
+      }
     }
   }
 
+  stateRef.current.experiment = experiment;
   stateRef.current.autoRotate = autoRotate;
   stateRef.current.lightingMode = lightingMode;
   stateRef.current.explodeTarget = explode;
   stateRef.current.lidOpen = lidOpen;
   stateRef.current.powerOn = powerOn;
   stateRef.current.channel = channel;
+  stateRef.current.timeOfDay = timeOfDay;
+  stateRef.current.fireMode = fireMode;
+  stateRef.current.chromaMode = chromaMode;
+  stateRef.current.wristRestAttached = wristRestAttached;
 
   const scratchRef = useRef<{
     aw: number;
@@ -652,7 +732,89 @@ export default function SpriteStackCanvas({
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
 
-  // Subtle idle cursor parallax across viewport
+  // Reset camera pose cleanly when switching experiment
+  useEffect(() => {
+    const st = stateRef.current;
+    st.velYaw = 0;
+    st.heldKeys.clear();
+    st.timedKeys.clear();
+    st.keyDepth.clear();
+    st.fireMix = 0;
+    if (experiment === "black-star-line") {
+      st.yaw = 36;
+      st.pitch = 20;
+    } else if (experiment === "ornata") {
+      st.yaw = 10;
+      st.pitch = 48;
+    } else {
+      st.yaw = 22;
+      st.pitch = 30;
+    }
+  }, [experiment, basePath]);
+
+  // Physical keyboard reactivity when Ornata V3 X is active
+  useEffect(() => {
+    if (experiment !== "ornata") return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat) return;
+      const mapped = mapCodeToKeyPart(e.code, e.key);
+      const st = stateRef.current;
+      const count = (st.heldKeys.get(mapped.part) ?? 0) + 1;
+      st.heldKeys.set(mapped.part, count);
+      st.timedKeys.set(mapped.part, performance.now() + 130);
+      st.reactiveGlow = 1.0;
+      onKeyActivityRef.current?.(mapped.label);
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const mapped = mapCodeToKeyPart(e.code, e.key);
+      const st = stateRef.current;
+      const count = st.heldKeys.get(mapped.part) ?? 0;
+      if (count <= 1) st.heldKeys.delete(mapped.part);
+      else st.heldKeys.set(mapped.part, count - 1);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [experiment]);
+
+  // Demo typing cascade for Ornata V3 X
+  useEffect(() => {
+    if (experiment !== "ornata" || demoTrigger <= 0) return;
+    const seq: Array<{ part: string; label: string; delay: number }> = [
+      { part: "key_w", label: "W", delay: 0 },
+      { part: "key_a", label: "A", delay: 110 },
+      { part: "key_s", label: "S", delay: 220 },
+      { part: "key_d", label: "D", delay: 330 },
+      { part: "keys_alpha_l", label: "Q", delay: 460 },
+      { part: "keys_alpha_r", label: "K", delay: 580 },
+      { part: "keys_nums", label: "3", delay: 700 },
+      { part: "keys_arrows", label: "UP", delay: 820 },
+      { part: "keys_numpad", label: "NUM 1", delay: 940 },
+      { part: "key_space", label: "SPACE", delay: 1080 },
+      { part: "key_enter", label: "ENTER", delay: 1220 },
+    ];
+    const timers: number[] = [];
+    for (const item of seq) {
+      timers.push(
+        window.setTimeout(() => {
+          const st = stateRef.current;
+          st.timedKeys.set(item.part, performance.now() + 145);
+          st.reactiveGlow = 1.0;
+          onKeyActivityRef.current?.(item.label);
+        }, item.delay),
+      );
+    }
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [demoTrigger, experiment]);
+
+  // Idle cursor parallax across viewport
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
@@ -695,7 +857,7 @@ export default function SpriteStackCanvas({
     const loadRig = async () => {
       try {
         const res = await fetch(`${basePath}/rig.json`);
-        if (!res.ok) throw new Error("Failed to fetch rig.json");
+        if (!res.ok) throw new Error(`Failed to fetch ${basePath}/rig.json`);
         const manifest: RigManifest = await res.json();
 
         const loadedParts: LoadedPart[] = [];
@@ -735,7 +897,7 @@ export default function SpriteStackCanvas({
           loadedDecals.push({
             ...d,
             baseBuf,
-            liveBuf: new Uint32Array(baseBuf.length),
+            liveBuf: new Uint32Array(baseBuf),
             litMask: new Uint8Array(baseBuf.length),
           });
         }
@@ -786,12 +948,16 @@ export default function SpriteStackCanvas({
     const offCtx = offCanvas.getContext("2d");
     if (!offCtx) return;
 
-    const scaleX = Math.floor(size.width / 176);
-    const scaleY = Math.floor(size.height / 132);
-    const scale = Math.max(2, Math.min(3, Math.min(scaleX, scaleY)));
+    const exp = stateRef.current.experiment;
+    const baseW = exp === "ornata" ? 280 : exp === "black-star-line" ? 196 : 176;
+    const baseH = exp === "ornata" ? 160 : exp === "black-star-line" ? 128 : 132;
+    const scaleX = Math.floor(size.width / baseW);
+    const scaleY = Math.floor(size.height / baseH);
+    const maxScale = exp === "ornata" ? 2 : 3;
+    const scale = Math.max(2, Math.min(maxScale, Math.min(scaleX, scaleY)));
 
-    const aw = Math.max(176, Math.floor(size.width / scale));
-    const ah = Math.max(128, Math.floor(size.height / scale));
+    const aw = Math.max(baseW, Math.floor(size.width / scale));
+    const ah = Math.max(baseH, Math.floor(size.height / scale));
     canvas.width = size.width;
     canvas.height = size.height;
 
@@ -824,6 +990,8 @@ export default function SpriteStackCanvas({
       lastTime = now;
 
       const st = stateRef.current;
+      const expMode = st.experiment;
+
       if (!st.dragging) {
         if (Math.abs(st.velYaw) > 0.05) {
           st.yaw += st.velYaw * dt;
@@ -831,18 +999,16 @@ export default function SpriteStackCanvas({
         } else {
           st.velYaw = 0;
           if (st.autoRotate && !st.reducedMotion) {
-            st.yaw += 18 * dt;
+            st.yaw += (expMode === "ornata" ? 12 : 16) * dt;
           }
         }
       }
 
-      // Idle cursor parallax
       const targetPX = st.dragging || st.reducedMotion ? 0 : st.targetMouseX * 8;
       const targetPY = st.dragging || st.reducedMotion ? 0 : st.targetMouseY * 4;
       st.parallaxYaw += (targetPX - st.parallaxYaw) * Math.min(1, dt * 5);
       st.parallaxPitch += (targetPY - st.parallaxPitch) * Math.min(1, dt * 5);
 
-      // Slice-bloom entrance
       let bloomFrontier = rig.bounds.h + 14;
       const blendWidth = 9;
       if (!st.bloomDone) {
@@ -855,46 +1021,71 @@ export default function SpriteStackCanvas({
         }
       }
 
-      // CRT + PS1 power level interpolation
-      if (st.reducedMotion) {
-        st.powerLevel = st.powerOn ? 1 : 0;
-      } else if (st.powerOn) {
-        st.powerLevel = Math.min(1, st.powerLevel + dt * 2.2);
-      } else {
-        st.powerLevel = Math.max(0, st.powerLevel - dt * 3.0);
-      }
-
-      if (st.staticTimer > 0) st.staticTimer = Math.max(0, st.staticTimer - dt);
-      if (st.remoteFlash > 0) st.remoteFlash = Math.max(0, st.remoteFlash - dt);
-
-      // Smooth lid hinge & explode
-      const targetLid = st.lidOpen ? -72 : 0;
-      st.lidAngle += (targetLid - st.lidAngle) * Math.min(1, dt * 9);
       st.explodeCurrent += (st.explodeTarget - st.explodeCurrent) * Math.min(1, dt * 8);
 
-      // Physical CD disc spin / brake physics
-      if (st.powerOn && !st.lidOpen) {
-        st.discSpeed += (520 - st.discSpeed) * Math.min(1, dt * 3.2);
-      } else if (st.powerOn && st.lidOpen) {
-        st.discSpeed *= Math.pow(0.18, dt);
-      } else {
-        st.discSpeed *= Math.pow(0.22, dt);
-      }
-      st.discAngle = (st.discAngle + st.discSpeed * dt) % 360;
+      // PS1-specific physics
+      if (expMode === "ps1") {
+        if (st.reducedMotion) st.powerLevel = st.powerOn ? 1 : 0;
+        else if (st.powerOn) st.powerLevel = Math.min(1, st.powerLevel + dt * 2.2);
+        else st.powerLevel = Math.max(0, st.powerLevel - dt * 3.0);
 
-      for (const p of rig.parts) {
-        if (p.name === "ps1_lid") p.angleDeg = st.lidAngle;
-        else if (p.name === "ps1_disc") p.angleDeg = st.discAngle;
+        if (st.staticTimer > 0) st.staticTimer = Math.max(0, st.staticTimer - dt);
+        if (st.remoteFlash > 0) st.remoteFlash = Math.max(0, st.remoteFlash - dt);
+
+        const targetLid = st.lidOpen ? -72 : 0;
+        st.lidAngle += (targetLid - st.lidAngle) * Math.min(1, dt * 9);
+
+        if (st.powerOn && !st.lidOpen) {
+          st.discSpeed += (520 - st.discSpeed) * Math.min(1, dt * 3.2);
+        } else if (st.powerOn && st.lidOpen) {
+          st.discSpeed *= Math.pow(0.18, dt);
+        } else {
+          st.discSpeed *= Math.pow(0.22, dt);
+        }
+        st.discAngle = (st.discAngle + st.discSpeed * dt) % 360;
+
+        for (const p of rig.parts) {
+          if (p.name === "ps1_lid") p.angleDeg = st.lidAngle;
+          else if (p.name === "ps1_disc") p.angleDeg = st.discAngle;
+        }
+      } else if (expMode === "ornata") {
+        const targetWrist = st.wristRestAttached ? 0 : 13;
+        st.wristOffset += (targetWrist - st.wristOffset) * Math.min(1, dt * 10);
+        st.reactiveGlow = Math.max(0, st.reactiveGlow - dt * 2.2);
+
+        for (const p of rig.parts) {
+          const active =
+            (st.heldKeys.get(p.name) ?? 0) > 0 || (st.timedKeys.get(p.name) ?? 0) > now;
+          const targetZ = active ? -1.8 : 0;
+          const currZ = st.keyDepth.get(p.name) ?? 0;
+          st.keyDepth.set(p.name, currZ + (targetZ - currZ) * Math.min(1, dt * 28));
+        }
       }
+
+      if (expMode === "black-star-line") {
+        const targetFire = st.fireMode ? 1 : 0;
+        if (st.reducedMotion) {
+          st.fireMix = targetFire;
+        } else {
+          st.fireMix += (targetFire - st.fireMix) * Math.min(1, dt * 1.8);
+          if (Math.abs(targetFire - st.fireMix) < 0.005) st.fireMix = targetFire;
+        }
+      } else {
+        st.fireMix = 0;
+      }
+
+      const fireMix = expMode === "black-star-line" ? st.fireMix : 0;
+      const fireTime = st.reducedMotion ? 4.2 : now * 0.001;
+      const fireFlicker =
+        0.88 +
+        0.08 * Math.sin(fireTime * 7.3) +
+        0.05 * Math.sin(fireTime * 13.1) * Math.cos(fireTime * 5.7);
 
       const scratch = scratchRef.current;
       const { buf32, buf8, zBuf, idBuf, emiBuf, imgData, decalScratch } = scratch;
       if (!imgData) return;
 
-      const isNeon = st.lightingMode === "neon";
-      const isStudio = st.lightingMode === "studio";
-      const useLighting = st.lightingMode !== "flat";
-      const outCol = packRgba(16, 16, 24);
+      const outCol = packRgba(14, 15, 22);
       const creaseCol = packRgba(12, 13, 18);
 
       buf32.fill(0);
@@ -903,7 +1094,7 @@ export default function SpriteStackCanvas({
       emiBuf.fill(0);
 
       const yawRad = ((st.yaw + st.parallaxYaw) * Math.PI) / 180;
-      const pitchRad = (clamp(st.pitch + st.parallaxPitch, 8, 62) * Math.PI) / 180;
+      const pitchRad = (clamp(st.pitch + st.parallaxPitch, 8, 65) * Math.PI) / 180;
       const squash = clamp(Math.sin(Math.max(0.18, pitchRad)), 0.22, 0.96);
       const lift = clamp(Math.cos(Math.max(0.05, pitchRad)), 0.25, 1.0);
       const sinE = squash;
@@ -912,10 +1103,80 @@ export default function SpriteStackCanvas({
       const ct = Math.cos(yawRad);
       const stSin = Math.sin(yawRad);
 
-      const lAz = (225 * Math.PI) / 180;
-      const lx = Math.cos(lAz) * 0.68;
-      const ly = Math.sin(lAz) * 0.68;
-      const lz = 0.72;
+      // Environment lighting direction & tint
+      let lx = -0.45;
+      let ly = -0.45;
+      let lz = 0.72;
+      let ambMul = 0.84;
+      let tintR = 1.0;
+      let tintG = 1.0;
+      let tintB = 1.06;
+      let isNeon = st.lightingMode === "neon";
+      let isStudio = st.lightingMode === "studio";
+      let useLighting = st.lightingMode !== "flat";
+      let bslEmisStrength = 0;
+
+      if (expMode === "black-star-line") {
+        useLighting = true;
+        isNeon = st.timeOfDay !== "day";
+        isStudio = st.timeOfDay === "day";
+        if (st.timeOfDay === "day") {
+          lx = 0.58;
+          ly = 0.42;
+          lz = 0.70;
+          ambMul = 1.02;
+          tintR = 1.04;
+          tintG = 1.02;
+          tintB = 0.96;
+          bslEmisStrength = 0;
+        } else if (st.timeOfDay === "sunset") {
+          lx = -0.68;
+          ly = 0.36;
+          lz = 0.46;
+          ambMul = 0.86;
+          tintR = 1.12;
+          tintG = 0.88;
+          tintB = 0.84;
+          bslEmisStrength = 0.72;
+        } else {
+          lx = -0.52;
+          ly = -0.46;
+          lz = 0.72;
+          ambMul = 0.62;
+          tintR = 0.86;
+          tintG = 0.92;
+          tintB = 1.15;
+          bslEmisStrength = 1.0;
+        }
+        if (fireMix > 0.01) {
+          ambMul = ambMul * (1 - fireMix) + 0.48 * fireMix;
+          tintR = tintR * (1 - fireMix) + 0.90 * fireMix;
+          tintG = tintG * (1 - fireMix) + 0.86 * fireMix;
+          tintB = tintB * (1 - fireMix) + 1.02 * fireMix;
+          bslEmisStrength = Math.max(bslEmisStrength, fireMix);
+          if (fireMix > 0.1) {
+            isNeon = true;
+            isStudio = false;
+          }
+        }
+      } else if (expMode === "ornata") {
+        isNeon = true;
+        isStudio = false;
+        useLighting = true;
+        lx = -0.45;
+        ly = 0.55;
+        lz = 0.72;
+        ambMul = 0.92;
+        tintR = 1.0;
+        tintG = 1.0;
+        tintB = 1.04;
+      } else if (isStudio) {
+        ambMul = 1.0;
+        tintR = 1.0;
+        tintG = 1.0;
+        tintB = 1.0;
+      }
+
       const hx0 = lx;
       const hy0 = ly + cosE;
       const hz0 = lz + sinE;
@@ -926,20 +1187,41 @@ export default function SpriteStackCanvas({
 
       const [rcx, rcy, rcz] = rig.center;
       const cx = Math.round(aw * 0.5);
-      const cy = Math.round(ah * 0.54 + rig.bounds.h * 0.14 * lift);
+      const cy = Math.round(
+        ah * (expMode === "black-star-line" ? 0.59 : 0.57) + rig.bounds.h * 0.14 * lift,
+      );
       const expK = clamp(st.explodeCurrent, 0, 1);
       const bloomScale = st.bloomDone ? 1 : clamp(bloomFrontier / rig.bounds.h, 0.15, 1);
 
-      // 1. Cyan Bayer 4x4 floor light cone coupled to CRT powerLevel
-      if (isNeon && st.powerLevel > 0.05) {
+      // Compute Ornata 1-zone Chroma RGB color
+      let chromaR = 68;
+      let chromaG = 214;
+      let chromaB = 44;
+      let chromaBrightness = 1.0;
+      if (expMode === "ornata") {
+        if (st.chromaMode === "spectrum") {
+          [chromaR, chromaG, chromaB] = hsvToRgb((now * 0.045) % 360, 0.9, 1.0);
+        } else if (st.chromaMode === "miami") {
+          const m = 0.5 + 0.5 * Math.sin(now * 0.0022);
+          chromaR = Math.round(255 * m);
+          chromaG = Math.round(42 * m + 232 * (1 - m));
+          chromaB = Math.round(138 * m + 255 * (1 - m));
+        } else if (st.chromaMode === "reactive") {
+          chromaR = 68;
+          chromaG = 214;
+          chromaB = 44;
+          chromaBrightness = 0.25 + 0.85 * st.reactiveGlow;
+        } else {
+          chromaBrightness = 0.92 + 0.22 * st.reactiveGlow;
+        }
+      }
+
+      // 1. Ground Bayer 4x4 lighting / shadow pass
+      if (expMode === "ps1" && isNeon && st.powerLevel > 0.05) {
         const invSq = 1 / Math.max(0.25, squash);
         const pulse = (0.94 + 0.06 * Math.sin(now * 0.0028)) * st.powerLevel * bloomScale;
         const chTint =
-          st.channel === 1
-            ? [110, 60, 145]
-            : st.channel === 2
-              ? [38, 108, 162]
-              : [26, 118, 142];
+          st.channel === 1 ? [110, 60, 145] : st.channel === 2 ? [38, 108, 162] : [26, 118, 142];
         for (let py = 1; py < ah - 1; py++) {
           const wy = (py - cy) * invSq;
           const bRow = (py & 3) * 4;
@@ -948,9 +1230,7 @@ export default function SpriteStackCanvas({
             const vx = ct * wx + stSin * wy + rcx;
             const vy = -stSin * wx + ct * wy + rcy;
             if (vy < 72) continue;
-            const dx = (vx - 106) / 42;
-            const dy = (vy - 96) / 30;
-            const dist = Math.hypot(dx, dy);
+            const dist = Math.hypot((vx - 106) / 42, (vy - 96) / 30);
             if (dist >= 1) continue;
             const strength = Math.pow(1 - dist, 1.35) * pulse;
             if (BAYER4[bRow + (px & 3)] < Math.floor(strength * 15)) {
@@ -959,6 +1239,64 @@ export default function SpriteStackCanvas({
                 chTint[1],
                 chTint[2],
                 Math.round(strength * 125),
+              );
+            }
+          }
+        }
+      } else if (expMode === "ornata") {
+        // Subtle 1-zone Chroma RGB glow underneath the Ornata chassis on the desk
+        const invSq = 1 / Math.max(0.25, squash);
+        const cMul = clamp(chromaBrightness, 0.2, 1.15) * bloomScale;
+        for (let py = 1; py < ah - 1; py++) {
+          const wy = (py - cy) * invSq;
+          const bRow = (py & 3) * 4;
+          for (let px = 1; px < aw - 1; px++) {
+            const wx = px - cx;
+            const vx = ct * wx + stSin * wy + rcx;
+            const vy = -stSin * wx + ct * wy + rcy;
+            const dist = Math.hypot((vx - 124) / 118, (vy - 52) / 42);
+            if (dist >= 1) continue;
+            const strength = Math.pow(1 - dist, 1.55) * cMul;
+            if (BAYER4[bRow + (px & 3)] < Math.floor(strength * 14)) {
+              buf32[py * aw + px] = packRgba(
+                Math.round(chromaR * 0.55),
+                Math.round(chromaG * 0.55),
+                Math.round(chromaB * 0.55),
+                Math.round(strength * 105),
+              );
+            }
+          }
+        }
+      } else if (expMode === "black-star-line" && bslEmisStrength > 0.05) {
+        // Subtle warm interior light spill onto corner sidewalk from ground-floor windows/doors
+        const invSq = 1 / Math.max(0.25, squash);
+        const spill =
+          bslEmisStrength *
+          bloomScale *
+          (1 - 0.18 * fireMix + 0.24 * fireMix * fireFlicker);
+        const spillR = Math.round(235 * (1 - fireMix) + 228 * fireMix);
+        const spillG = Math.round(175 * (1 - fireMix) + 96 * fireMix);
+        const spillB = Math.round(78 * (1 - fireMix) + 28 * fireMix);
+        for (let py = 1; py < ah - 1; py++) {
+          const wy = (py - cy) * invSq;
+          const bRow = (py & 3) * 4;
+          for (let px = 1; px < aw - 1; px++) {
+            const wx = px - cx;
+            const vx = ct * wx + stSin * wy + rcx;
+            const vy = -stSin * wx + ct * wy + rcy;
+            const onLeftSidewalk = vx >= 28 && vx <= 98 && vy >= 146 && vy <= 160;
+            const onRightSidewalk = vx >= 90 && vx <= 104 && vy >= 30 && vy <= 156;
+            if (!onLeftSidewalk && !onRightSidewalk) continue;
+            const dEdge = onLeftSidewalk
+              ? Math.max(0, 1 - (vy - 146) / 14)
+              : Math.max(0, 1 - (vx - 90) / 14);
+            const s = dEdge * 0.65 * spill;
+            if (BAYER4[bRow + (px & 3)] < Math.floor(s * 14)) {
+              buf32[py * aw + px] = packRgba(
+                spillR,
+                spillG,
+                spillB,
+                Math.round(s * (90 + 18 * fireMix)),
               );
             }
           }
@@ -998,7 +1336,9 @@ export default function SpriteStackCanvas({
       }
 
       const remotePressZ =
-        st.remoteFlash > 0 ? -Math.sin((st.remoteFlash / 0.22) * Math.PI) * 0.7 : 0;
+        expMode === "ps1" && st.remoteFlash > 0
+          ? -Math.sin((st.remoteFlash / 0.22) * Math.PI) * 0.7
+          : 0;
 
       // 2. Depth-buffered articulated 3D part splat
       for (let pi = 0; pi < rig.parts.length; pi++) {
@@ -1008,16 +1348,27 @@ export default function SpriteStackCanvas({
         const [px0, py0, pz0] = p.pivot;
         const m = buildAxisMatrix(p.axis, p.angleDeg);
         const ex = (p.mid[0] - rcx) * expK * 0.55;
-        const ey = (p.mid[1] - rcy) * expK * 0.55;
-        const ez = p.mid[2] * expK * 0.65 + (p.name === "tv_remote" ? remotePressZ : 0);
+        const ey =
+          (p.mid[1] - rcy) * expK * 0.55 +
+          (expMode === "ornata" && p.name === "kb_wrist_rest" ? st.wristOffset : 0);
+        const ez =
+          p.mid[2] * expK * (expMode === "ornata" ? 0.9 : 0.65) +
+          (expMode === "ps1" && p.name === "tv_remote" ? remotePressZ : 0) +
+          (expMode === "ornata" ? st.keyDepth.get(p.name) ?? 0 : 0);
+
         const partId = pi + 1;
-        const isPowerPart = p.name === "pvm_monitor" || p.name === "ps1_console";
-        const isRemote = p.name === "tv_remote";
+        const isPowerPart = expMode === "ps1" && (p.name === "pvm_monitor" || p.name === "ps1_console");
+        const isRemote = expMode === "ps1" && p.name === "tv_remote";
+        const isBslBuilding = expMode === "black-star-line" && p.name !== "street_base";
+        const isBslRoof = expMode === "black-star-line" && p.name === "bsl_roof";
 
         for (let i = 0; i < surf.count; i++) {
-          const lx0 = surf.x[i] + ox - px0;
-          const ly0 = surf.y[i] + oy - py0;
-          const lz0 = surf.z[i] + oz - pz0;
+          const rx = surf.x[i] + ox;
+          const ry = surf.y[i] + oy;
+          const rz = surf.z[i] + oz;
+          const lx0 = rx - px0;
+          const ly0 = ry - py0;
+          const lz0 = rz - pz0;
           const vx = m.m00 * lx0 + m.m01 * ly0 + m.m02 * lz0 + px0 + ex - rcx;
           const vy = m.m10 * lx0 + m.m11 * ly0 + m.m12 * lz0 + py0 + ey - rcy;
           let vz = m.m20 * lx0 + m.m21 * ly0 + m.m22 * lz0 + pz0 + ez - rcz;
@@ -1026,10 +1377,28 @@ export default function SpriteStackCanvas({
           if (!st.bloomDone) {
             if (vz > bloomFrontier) continue;
             const bt = clamp((bloomFrontier - vz) / blendWidth, 0, 1);
-            const btEase = bt * bt * (3 - 2 * bt);
-            vz *= btEase;
-            if (bloomFrontier - vz < 2.2) {
-              scanEdgeBoost = 32;
+            vz *= bt * bt * (3 - 2 * bt);
+            if (bloomFrontier - vz < 2.2) scanEdgeBoost = 32;
+          }
+
+          let baseSeat = 0;
+          let cNoise = 0;
+          let heat = 0;
+          if (expMode === "black-star-line" && fireMix > 0.01) {
+            const d1 = Math.hypot((rx - 74) * 0.028, (ry - 126) * 0.028, (rz - 42) * 0.036);
+            const d2 = Math.hypot((rx - 64) * 0.024, (ry - 86) * 0.022, (rz - 46) * 0.032);
+            const d3 = Math.hypot((rx - 54) * 0.030, (ry - 54) * 0.028, (rz - 48) * 0.034);
+            baseSeat = Math.max(0, 1 - Math.min(d1, d2, d3));
+            cNoise =
+              0.5 +
+              0.28 * Math.sin(rx * 0.27 + ry * 0.19 + rz * 0.31) +
+              0.22 * Math.cos(rx * 0.51 - ry * 0.43 + rz * 0.23);
+            if (isBslBuilding) {
+              const heightBias = clamp((rz - 18) / 26, 0, 1);
+              heat = clamp((baseSeat * (0.68 + 0.45 * cNoise) + heightBias * 0.14) * fireMix, 0, 1);
+              if (isBslRoof && rz >= 52 && fireMix > 0.45 && baseSeat > 0.66 && cNoise > 0.56) {
+                continue;
+              }
             }
           }
 
@@ -1046,8 +1415,45 @@ export default function SpriteStackCanvas({
           let isEmi = surf.emi[i] === 1;
 
           if (useLighting) {
-            if (isEmi && isPowerPart && st.powerLevel < 0.22) {
-              // Power off: LEDs turn dark green
+            if (isEmi && expMode === "ornata") {
+              const boost = 1.05 * chromaBrightness;
+              cr8 = clamp(Math.round(chromaR * boost), 0, 255);
+              cg8 = clamp(Math.round(chromaG * boost), 0, 255);
+              cb8 = clamp(Math.round(chromaB * boost), 0, 255);
+            } else if (isEmi && expMode === "black-star-line") {
+              let normR: number;
+              let normG: number;
+              let normB: number;
+              let normEmi: boolean;
+              if (bslEmisStrength <= 0.05) {
+                normEmi = false;
+                normR = 34;
+                normG = 44;
+                normB = 54;
+              } else {
+                normEmi = true;
+                const boost = 0.88 + bslEmisStrength * 0.38;
+                normR = clamp(Math.round(cr8 * boost + bslEmisStrength * 20), 0, 255);
+                normG = clamp(Math.round(cg8 * boost + bslEmisStrength * 14), 0, 255);
+                normB = clamp(Math.round(cb8 * boost), 0, 255);
+              }
+              if (fireMix > 0.01) {
+                const wf = 0.72 + 0.28 * Math.sin(fireTime * 8.4 + rx * 0.19 + ry * 0.17);
+                const hotWin = rz >= 28 || baseSeat > 0.22;
+                const fireR = hotWin ? 255 : 196;
+                const fireG = hotWin ? Math.round(115 + 95 * wf) : 94;
+                const fireB = hotWin ? Math.round(28 + 44 * wf) : 34;
+                cr8 = clamp(Math.round(normR * (1 - fireMix) + fireR * fireMix), 0, 255);
+                cg8 = clamp(Math.round(normG * (1 - fireMix) + fireG * fireMix), 0, 255);
+                cb8 = clamp(Math.round(normB * (1 - fireMix) + fireB * fireMix), 0, 255);
+                isEmi = normEmi || fireMix > 0.08;
+              } else {
+                cr8 = normR;
+                cg8 = normG;
+                cb8 = normB;
+                isEmi = normEmi;
+              }
+            } else if (isEmi && isPowerPart && st.powerLevel < 0.22) {
               isEmi = false;
               cr8 = 22;
               cg8 = 46;
@@ -1059,7 +1465,23 @@ export default function SpriteStackCanvas({
               cr8 = Math.min(255, Math.round(cr8 * boost + 18 * pwr + flashBoost * 90));
               cg8 = Math.min(255, Math.round(cg8 * boost + 14 * pwr + flashBoost * 110));
               cb8 = Math.min(255, Math.round(cb8 * boost + 10 * pwr + flashBoost * 90));
+            } else if (expMode === "black-star-line" && fireMix > 0.01 && isBslBuilding && heat > 0.60 && cNoise > 0.62) {
+              isEmi = true;
+              const ep = 0.65 + 0.35 * Math.sin(fireTime * 5.2 + rx * 0.31 + ry * 0.29);
+              cr8 = clamp(Math.round(230 * ep), 0, 255);
+              cg8 = clamp(Math.round(86 * ep), 0, 255);
+              cb8 = clamp(Math.round(22 * ep), 0, 255);
             } else {
+              let charAmt = 0;
+              if (expMode === "black-star-line" && fireMix > 0.01 && isBslBuilding) {
+                charAmt = clamp((heat - 0.22) * 1.35, 0, 0.86);
+                if (charAmt > 0) {
+                  cr8 = Math.round(cr8 * (1 - charAmt) + 28 * charAmt);
+                  cg8 = Math.round(cg8 * (1 - charAmt) + 22 * charAmt);
+                  cb8 = Math.round(cb8 * (1 - charAmt) + 20 * charAmt);
+                }
+              }
+
               const lnx = m.m00 * surf.nx[i] + m.m01 * surf.ny[i] + m.m02 * surf.nz[i];
               const lny = m.m10 * surf.nx[i] + m.m11 * surf.ny[i] + m.m12 * surf.nz[i];
               const lnz = m.m20 * surf.nx[i] + m.m21 * surf.ny[i] + m.m22 * surf.nz[i];
@@ -1067,10 +1489,8 @@ export default function SpriteStackCanvas({
               const wny = stSin * lnx + ct * lny;
               const wnz = lnz;
               const ndl = clamp(wnx * lx + wny * ly + wnz * lz, -1, 1);
-              const amb = isNeon ? 0.84 : 1.0;
               const cel =
-                (ndl > 0.55 ? 1.12 : ndl > 0.12 ? 0.98 : ndl > -0.35 ? 0.84 : 0.68) *
-                amb;
+                (ndl > 0.55 ? 1.12 : ndl > 0.12 ? 0.98 : ndl > -0.35 ? 0.84 : 0.68) * ambMul;
               const ndh = clamp(wnx * hx + wny * hy + wnz * hz, 0, 1);
               const mat = surf.mat[i];
               let spec = 0;
@@ -1078,13 +1498,22 @@ export default function SpriteStackCanvas({
               else if (mat === 2 && ndh > 0.82) spec = ndh > 0.91 ? 52 : 24;
               else if (mat === 3 && ndh > 0.90) spec = 48;
 
-              cr8 = clamp(Math.round(cr8 * cel + spec + scanEdgeBoost * 0.4), 0, 255);
-              cg8 = clamp(Math.round(cg8 * cel + spec * 0.97 + scanEdgeBoost), 0, 255);
-              cb8 = clamp(
-                Math.round(cb8 * cel * (isNeon ? 1.06 : 1.0) + spec * 0.94 + scanEdgeBoost),
-                0,
-                255,
-              );
+              let rOut = cr8 * cel * tintR + spec + scanEdgeBoost * 0.4;
+              let gOut = cg8 * cel * tintG + spec * 0.97 + scanEdgeBoost;
+              let bOut = cb8 * cel * tintB + spec * 0.94 + scanEdgeBoost;
+
+              if (expMode === "black-star-line" && fireMix > 0.01) {
+                const bounce = isBslBuilding
+                  ? clamp(baseSeat * 1.15 - charAmt * 0.45, 0, 1) * fireMix * fireFlicker
+                  : baseSeat * 0.45 * fireMix * fireFlicker;
+                rOut += 62 * bounce;
+                gOut += 22 * bounce;
+                bOut -= 12 * bounce;
+              }
+
+              cr8 = clamp(Math.round(rOut), 0, 255);
+              cg8 = clamp(Math.round(gOut), 0, 255);
+              cb8 = clamp(Math.round(bOut), 0, 255);
             }
           }
 
@@ -1120,11 +1549,22 @@ export default function SpriteStackCanvas({
         }
       }
 
-      // 3. Animated inverse-mapped CRT screen decal into shared zBuf
-      if (st.bloomDone || bloomFrontier > 24) {
+      // 3. Inverse-mapped decals (CRT live display & Ornata per-keycap backlit legends)
+      if (st.bloomDone || bloomFrontier > 12) {
+        const ornataCol = packRgba(
+          clamp(Math.round(chromaR * 1.05 * chromaBrightness), 0, 255),
+          clamp(Math.round(chromaG * 1.05 * chromaBrightness), 0, 255),
+          clamp(Math.round(chromaB * 1.05 * chromaBrightness), 0, 255),
+        );
+
         for (let di = 0; di < rig.decals.length; di++) {
           const d = rig.decals[di];
-          updateLiveCrtDecal(d, now, st.channel, st.powerLevel, st.staticTimer, decalScratch);
+          if (expMode === "ps1" && d.name === "crt_screen") {
+            updateLiveCrtDecal(d, now, st.channel, st.powerLevel, st.staticTimer, decalScratch);
+          } else {
+            d.liveBuf.set(d.baseBuf);
+            d.litMask.fill(d.emissive ? 1 : 0);
+          }
 
           const parent = d.part ? rig.parts.find((p) => p.name === d.part) ?? null : null;
           const m = parent
@@ -1132,8 +1572,12 @@ export default function SpriteStackCanvas({
             : buildAxisMatrix(null, 0);
           const [px0, py0, pz0] = parent ? parent.pivot : [0, 0, 0];
           const ex = parent ? (parent.mid[0] - rcx) * expK * 0.55 : 0;
-          const ey = parent ? (parent.mid[1] - rcy) * expK * 0.55 : 0;
-          const ez = parent ? parent.mid[2] * expK * 0.65 : 0;
+          const ey =
+            (parent ? (parent.mid[1] - rcy) * expK * 0.55 : 0) +
+            (expMode === "ornata" && parent?.name === "kb_wrist_rest" ? st.wristOffset : 0);
+          const ez =
+            (parent ? parent.mid[2] * expK * (expMode === "ornata" ? 0.9 : 0.65) : 0) +
+            (expMode === "ornata" && parent ? st.keyDepth.get(parent.name) ?? 0 : 0);
 
           const xformVec = (v: [number, number, number]): [number, number, number] => [
             m.m00 * v[0] + m.m01 * v[1] + m.m02 * v[2],
@@ -1187,9 +1631,18 @@ export default function SpriteStackCanvas({
               const v = (ux * dy - uy * dx) * invDet;
               if (u < 0 || u >= d.w || v < 0 || v >= d.h) continue;
               const texIdx = (v | 0) * d.w + (u | 0);
-              const col = d.liveBuf[texIdx];
+              let col = d.liveBuf[texIdx];
               if (col === 0) continue;
-              const depth = sz0 + u * uz + v * vz + 0.6;
+              if (expMode === "ornata" && d.emissive) {
+                col = ornataCol;
+              } else if (!d.emissive && useLighting) {
+                col = packRgba(
+                  clamp(Math.round((col & 255) * ambMul * tintR), 0, 255),
+                  clamp(Math.round(((col >> 8) & 255) * ambMul * tintG), 0, 255),
+                  clamp(Math.round(((col >> 16) & 255) * ambMul * tintB), 0, 255),
+                );
+              }
+              const depth = sz0 + u * uz + v * vz + 0.9;
               const idx = rowOff + sx;
               if (depth > zBuf[idx]) {
                 zBuf[idx] = depth;
@@ -1225,7 +1678,78 @@ export default function SpriteStackCanvas({
         }
       }
 
-      // 5. Ordered Bayer 4x4 emissive bloom halo around lit screen & LEDs
+      // 4.5. Depth-buffered subtle 3D flames for Black Star Line 2016 fire variation
+      const roofPart =
+        expMode === "black-star-line"
+          ? rig.parts.find((p) => p.name === "bsl_roof") ?? null
+          : null;
+      const upperPart =
+        expMode === "black-star-line"
+          ? rig.parts.find((p) => p.name === "bsl_upper_hall") ?? null
+          : null;
+
+      if (expMode === "black-star-line" && fireMix > 0.08 && (st.bloomDone || bloomFrontier > 24)) {
+        const coreCol = packRgba(255, 232, 138);
+        const midCol = packRgba(246, 124, 30);
+        const tipCol = packRgba(184, 46, 22);
+
+        for (let ai = 0; ai < BSL_FLAME_ANCHORS.length; ai++) {
+          const anchor = BSL_FLAME_ANCHORS[ai];
+          const parentPart = anchor.part === "bsl_roof" ? roofPart : upperPart;
+          const ex = parentPart ? (parentPart.mid[0] - rcx) * expK * 0.55 : 0;
+          const ey = parentPart ? (parentPart.mid[1] - rcy) * expK * 0.55 : 0;
+          const ez = parentPart ? parentPart.mid[2] * expK * 0.65 : 0;
+
+          for (let s = 0; s <= 5; s++) {
+            const frac = s / 5;
+            const rise =
+              frac *
+              anchor.h *
+              fireMix *
+              (0.85 + 0.22 * Math.sin(fireTime * 7.8 + anchor.phase + s * 0.9));
+            const swayX =
+              Math.sin(fireTime * 6.5 + anchor.phase + frac * 4.2) * (0.9 + frac * 1.8);
+            const swayY =
+              Math.cos(fireTime * 5.4 + anchor.phase * 1.3 + frac * 3.6) * (0.9 + frac * 1.6);
+
+            const vx = anchor.x + swayX + ex - rcx;
+            const vy = anchor.y + swayY + ey - rcy;
+            const vz = anchor.z + rise + ez - rcz;
+            const wx = ct * vx - stSin * vy;
+            const wy = stSin * vx + ct * vy;
+            const sxp = Math.round(cx + wx);
+            const syp = Math.round(cy + wy * squash - vz * lift);
+            const depth = wy * cosE + vz * sinE;
+            const rad = frac < 0.45 ? 1 : 0;
+            const col = frac < 0.25 ? coreCol : frac < 0.65 ? midCol : tipCol;
+            const isEmiFlame = frac < 0.72 ? 1 : 0;
+
+            for (let dy = -rad; dy <= rad; dy++) {
+              const py = syp + dy;
+              if (py < 1 || py >= ah - 1) continue;
+              const bRow = (py & 3) * 4;
+              const rowOff = py * aw;
+              for (let dx = -rad; dx <= rad; dx++) {
+                const px = sxp + dx;
+                if (px < 1 || px >= aw - 1) continue;
+                if (rad === 1 && Math.abs(dx) + Math.abs(dy) === 2 && BAYER4[bRow + (px & 3)] < 10) {
+                  continue;
+                }
+                if (frac >= 0.7 && BAYER4[bRow + (px & 3)] < 5) continue;
+                const idx = rowOff + px;
+                if (depth > zBuf[idx] - 1.5) {
+                  zBuf[idx] = depth;
+                  buf32[idx] = col;
+                  idBuf[idx] = 65000;
+                  emiBuf[idx] = isEmiFlame;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 5. Ordered Bayer 4x4 emissive bloom halo
       if (isNeon) {
         for (let y = 3; y < ah - 3; y++) {
           const row = y * aw;
@@ -1257,6 +1781,99 @@ export default function SpriteStackCanvas({
                 }
               }
             }
+          }
+        }
+      }
+
+      // 6. Drifting Bayer smoke wisps & floating ember sparks (Black Star Line 2016 fire)
+      if (expMode === "black-star-line" && fireMix > 0.12 && (st.bloomDone || bloomFrontier > 28)) {
+        const roofEx = roofPart ? (roofPart.mid[0] - rcx) * expK * 0.55 : 0;
+        const roofEy = roofPart ? (roofPart.mid[1] - rcy) * expK * 0.55 : 0;
+        const roofEz = roofPart ? roofPart.mid[2] * expK * 0.65 : 0;
+        const smokeSources: ReadonlyArray<readonly [number, number, number]> = [
+          [70, 120, 56],
+          [62, 86, 58],
+          [54, 54, 57],
+        ];
+
+        // 20 rising Bayer smoke puffs
+        for (let si = 0; si < 20; si++) {
+          const src = smokeSources[si % 3];
+          const u = (fireTime * 0.22 + si * 0.37) % 1;
+          const threshold = Math.round(Math.sin(u * Math.PI) * 7 * fireMix);
+          if (threshold <= 0) continue;
+
+          const curlX = Math.sin(fireTime * 1.4 + si * 1.7 + u * 4.0) * (1.8 + u * 3.5);
+          const curlY = Math.cos(fireTime * 1.1 + si * 2.1 + u * 3.5) * (1.5 + u * 3.0);
+          const vx = src[0] - u * 9 + curlX + roofEx - rcx;
+          const vy = src[1] - u * 6 + curlY + roofEy - rcy;
+          const vz = src[2] + u * 26 + roofEz - rcz;
+          const wx = ct * vx - stSin * vy;
+          const wy = stSin * vx + ct * vy;
+          const sxp = Math.round(cx + wx);
+          const syp = Math.round(cy + wy * squash - vz * lift);
+          const depth = wy * cosE + vz * sinE;
+          const rad = u > 0.28 && u < 0.76 ? 2 : 1;
+          const smR = u < 0.3 ? 64 : 46;
+          const smG = u < 0.3 ? 58 : 44;
+          const smB = u < 0.3 ? 56 : 48;
+          const smA = Math.round(Math.sin(u * Math.PI) * 115 * fireMix);
+          const invA = 1 - smA / 255;
+          const blendK = smA / 255;
+
+          for (let dy = -rad; dy <= rad; dy++) {
+            const py = syp + dy;
+            if (py < 1 || py >= ah - 1) continue;
+            const bRow = (py & 3) * 4;
+            const rowOff = py * aw;
+            for (let dx = -rad; dx <= rad; dx++) {
+              const px = sxp + dx;
+              if (px < 1 || px >= aw - 1) continue;
+              if (dx * dx + dy * dy > rad * rad + 1) continue;
+              if (BAYER4[bRow + (px & 3)] >= threshold) continue;
+              const idx = rowOff + px;
+              if (depth <= zBuf[idx] - 2.0) continue;
+              const p = idx * 4;
+              const prevA = buf8[p + 3];
+              buf8[p] = prevA > 0 ? Math.round(buf8[p] * invA + smR * blendK) : smR;
+              buf8[p + 1] = prevA > 0 ? Math.round(buf8[p + 1] * invA + smG * blendK) : smG;
+              buf8[p + 2] = prevA > 0 ? Math.round(buf8[p + 2] * invA + smB * blendK) : smB;
+              buf8[p + 3] = Math.min(255, Math.round(prevA + smA * (1 - prevA / 255)));
+            }
+          }
+        }
+
+        // 26 floating 1px ember sparks
+        for (let ei = 0; ei < 26; ei++) {
+          const u = (fireTime * (0.28 + (ei % 5) * 0.05) + ei * 0.29) % 1;
+          if (u < 0.04 || u > 0.88) continue;
+          const src = BSL_FLAME_ANCHORS[ei % BSL_FLAME_ANCHORS.length];
+          const parentPart = src.part === "bsl_roof" ? roofPart : upperPart;
+          const ex = parentPart ? (parentPart.mid[0] - rcx) * expK * 0.55 : 0;
+          const ey = parentPart ? (parentPart.mid[1] - rcy) * expK * 0.55 : 0;
+          const ez = parentPart ? parentPart.mid[2] * expK * 0.65 : 0;
+
+          const swayX = Math.sin(fireTime * 3.1 + ei * 1.9 + u * 6.0) * (2.0 + u * 5.0) - u * 4.5;
+          const swayY = Math.cos(fireTime * 2.7 + ei * 1.3 + u * 5.5) * (2.0 + u * 4.5) - u * 3.0;
+          const vx = src.x + swayX + ex - rcx;
+          const vy = src.y + swayY + ey - rcy;
+          const vz = src.z + u * 26 + ez - rcz;
+          const wx = ct * vx - stSin * vy;
+          const wy = stSin * vx + ct * vy;
+          const sxp = Math.round(cx + wx);
+          const syp = Math.round(cy + wy * squash - vz * lift);
+          if (sxp < 1 || sxp >= aw - 1 || syp < 1 || syp >= ah - 1) continue;
+          const depth = wy * cosE + vz * sinE;
+          const idx = syp * aw + sxp;
+          if (depth > zBuf[idx] - 1.5) {
+            const col =
+              u < 0.28
+                ? packRgba(255, 214, 108, Math.round(235 * fireMix))
+                : u < 0.62
+                  ? packRgba(238, 102, 28, Math.round(215 * fireMix))
+                  : packRgba(156, 44, 18, Math.round(165 * fireMix));
+            zBuf[idx] = depth;
+            buf32[idx] = col;
           }
         }
       }
@@ -1298,7 +1915,7 @@ export default function SpriteStackCanvas({
     const deltaYaw = dx * 0.65;
     st.yaw += deltaYaw;
     st.velYaw = deltaYaw * 36;
-    st.pitch = clamp(st.pitch + dy * 0.35, 8, 62);
+    st.pitch = clamp(st.pitch + dy * 0.35, 8, 65);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1331,7 +1948,7 @@ export default function SpriteStackCanvas({
         onPointerCancel={handlePointerUp}
         style={{ imageRendering: "pixelated" }}
         className="block w-full h-full cursor-grab active:cursor-grabbing"
-        aria-label="Interactive 3D articulated PS1 and Sony PVM sprite stack"
+        aria-label="Interactive 3D pixel art sprite stack"
       />
     </div>
   );

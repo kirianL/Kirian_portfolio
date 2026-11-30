@@ -1,0 +1,676 @@
+{
+  "version": 1,
+  "bounds": {
+    "w": 248,
+    "l": 116,
+    "h": 26
+  },
+  "center": [
+    123.5,
+    57.5,
+    0.0
+  ],
+  "parts": [
+    {
+      "name": "kb_chassis",
+      "w": 236,
+      "l": 79,
+      "h": 9,
+      "offset": [
+        6.0,
+        0.0,
+        0.0
+      ],
+      "pivot": [
+        124.0,
+        39.5,
+        0.0
+      ],
+      "axis": null,
+      "slices": "kb_chassis_slices.png",
+      "voxels": 129499,
+      "normals": "kb_chassis_normals.png",
+      "emissive": "kb_chassis_emissive.png",
+      "materials": "kb_chassis_materials.png"
+    },
+    {
+      "name": "kb_wrist_rest",
+      "w": 234,
+      "l": 27,
+      "h": 7,
+      "offset": [
+        7.0,
+        79.0,
+        0.0
+      ],
+      "pivot": [
+        124.0,
+        92.5,
+        0.0
+      ],
+      "axis": null,
+      "slices": "kb_wrist_rest_slices.png",
+      "voxels": 33876,
+      "normals": "kb_wrist_rest_normals.png"
+    },
+    {
+      "name": "key_w",
+      "w": 8,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        36.0,
+        36.0,
+        8.0
+      ],
+      "pivot": [
+        40.0,
+        40.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "key_w_slices.png",
+      "voxels": 192,
+      "normals": "key_w_normals.png"
+    },
+    {
+      "name": "key_a",
+      "w": 8,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        29.0,
+        46.0,
+        8.0
+      ],
+      "pivot": [
+        33.0,
+        50.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "key_a_slices.png",
+      "voxels": 192,
+      "normals": "key_a_normals.png"
+    },
+    {
+      "name": "key_s",
+      "w": 8,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        39.0,
+        46.0,
+        8.0
+      ],
+      "pivot": [
+        43.0,
+        50.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "key_s_slices.png",
+      "voxels": 192,
+      "normals": "key_s_normals.png"
+    },
+    {
+      "name": "key_d",
+      "w": 8,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        49.0,
+        46.0,
+        8.0
+      ],
+      "pivot": [
+        53.0,
+        50.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "key_d_slices.png",
+      "voxels": 192,
+      "normals": "key_d_normals.png"
+    },
+    {
+      "name": "key_enter",
+      "w": 19,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        139.0,
+        46.0,
+        8.0
+      ],
+      "pivot": [
+        148.5,
+        50.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "key_enter_slices.png",
+      "voxels": 456,
+      "normals": "key_enter_normals.png"
+    },
+    {
+      "name": "key_space",
+      "w": 61,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        49.0,
+        66.0,
+        8.0
+      ],
+      "pivot": [
+        79.5,
+        70.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "key_space_slices.png",
+      "voxels": 1464,
+      "normals": "key_space_normals.png"
+    },
+    {
+      "name": "keys_fn",
+      "w": 182,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        10.0,
+        16.0,
+        8.0
+      ],
+      "pivot": [
+        101.0,
+        20.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "keys_fn_slices.png",
+      "voxels": 3072,
+      "normals": "keys_fn_normals.png"
+    },
+    {
+      "name": "keys_nums",
+      "w": 148,
+      "l": 8,
+      "h": 3,
+      "offset": [
+        10.0,
+        26.0,
+        8.0
+      ],
+      "pivot": [
+        84.0,
+        30.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "keys_nums_slices.png",
+      "voxels": 2928,
+      "normals": "keys_nums_normals.png"
+    },
+    {
+      "name": "keys_alpha_l",
+      "w": 67,
+      "l": 38,
+      "h": 3,
+      "offset": [
+        10.0,
+        36.0,
+        8.0
+      ],
+      "pivot": [
+        43.5,
+        55.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "keys_alpha_l_slices.png",
+      "voxels": 3984,
+      "normals": "keys_alpha_l_normals.png"
+    },
+    {
+      "name": "keys_alpha_r",
+      "w": 84,
+      "l": 38,
+      "h": 3,
+      "offset": [
+        74.0,
+        36.0,
+        8.0
+      ],
+      "pivot": [
+        116.0,
+        55.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "keys_alpha_r_slices.png",
+      "voxels": 5472,
+      "normals": "keys_alpha_r_normals.png"
+    },
+    {
+      "name": "keys_arrows",
+      "w": 28,
+      "l": 48,
+      "h": 3,
+      "offset": [
+        164.0,
+        26.0,
+        8.0
+      ],
+      "pivot": [
+        178.0,
+        50.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "keys_arrows_slices.png",
+      "voxels": 1920,
+      "normals": "keys_arrows_normals.png"
+    },
+    {
+      "name": "keys_numpad",
+      "w": 38,
+      "l": 48,
+      "h": 3,
+      "offset": [
+        198.0,
+        26.0,
+        8.0
+      ],
+      "pivot": [
+        217.0,
+        50.0,
+        8.0
+      ],
+      "axis": null,
+      "slices": "keys_numpad_slices.png",
+      "voxels": 3984,
+      "normals": "keys_numpad_normals.png"
+    }
+  ],
+  "decals": [
+    {
+      "name": "razer_logo",
+      "w": 12,
+      "h": 10,
+      "origin": [
+        118.0,
+        88.0,
+        5.2
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": false,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "kb_wrist_rest",
+      "image": "razer_logo_decal.png"
+    },
+    {
+      "name": "key_w_legends",
+      "w": 8,
+      "h": 8,
+      "origin": [
+        36.0,
+        36.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "key_w",
+      "image": "key_w_legends_decal.png"
+    },
+    {
+      "name": "key_a_legends",
+      "w": 8,
+      "h": 8,
+      "origin": [
+        29.0,
+        46.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "key_a",
+      "image": "key_a_legends_decal.png"
+    },
+    {
+      "name": "key_s_legends",
+      "w": 8,
+      "h": 8,
+      "origin": [
+        39.0,
+        46.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "key_s",
+      "image": "key_s_legends_decal.png"
+    },
+    {
+      "name": "key_d_legends",
+      "w": 8,
+      "h": 8,
+      "origin": [
+        49.0,
+        46.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "key_d",
+      "image": "key_d_legends_decal.png"
+    },
+    {
+      "name": "key_enter_legends",
+      "w": 19,
+      "h": 8,
+      "origin": [
+        139.0,
+        46.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "key_enter",
+      "image": "key_enter_legends_decal.png"
+    },
+    {
+      "name": "key_space_legends",
+      "w": 61,
+      "h": 8,
+      "origin": [
+        49.0,
+        66.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "key_space",
+      "image": "key_space_legends_decal.png"
+    },
+    {
+      "name": "keys_fn_legends",
+      "w": 182,
+      "h": 8,
+      "origin": [
+        10.0,
+        16.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "keys_fn",
+      "image": "keys_fn_legends_decal.png"
+    },
+    {
+      "name": "keys_nums_legends",
+      "w": 148,
+      "h": 8,
+      "origin": [
+        10.0,
+        26.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "keys_nums",
+      "image": "keys_nums_legends_decal.png"
+    },
+    {
+      "name": "keys_alpha_l_legends",
+      "w": 67,
+      "h": 38,
+      "origin": [
+        10.0,
+        36.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "keys_alpha_l",
+      "image": "keys_alpha_l_legends_decal.png"
+    },
+    {
+      "name": "keys_alpha_r_legends",
+      "w": 84,
+      "h": 38,
+      "origin": [
+        74.0,
+        36.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "keys_alpha_r",
+      "image": "keys_alpha_r_legends_decal.png"
+    },
+    {
+      "name": "keys_arrows_legends",
+      "w": 28,
+      "h": 48,
+      "origin": [
+        164.0,
+        26.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "keys_arrows",
+      "image": "keys_arrows_legends_decal.png"
+    },
+    {
+      "name": "keys_numpad_legends",
+      "w": 38,
+      "h": 48,
+      "origin": [
+        198.0,
+        26.0,
+        10.65
+      ],
+      "uAxis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "vAxis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissive": true,
+      "thickness": 0,
+      "edgeColor": [
+        140,
+        140,
+        148
+      ],
+      "part": "keys_numpad",
+      "image": "keys_numpad_legends_decal.png"
+    }
+  ]
+}
