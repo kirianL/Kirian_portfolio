@@ -133,9 +133,11 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
 
       hoverRaw.set(1);
       if (isTouch) {
+        // Softer curve on mobile so the tilt follows the finger naturally
+        // without over-reacting at the edges.
         const soft = (v: number) => {
           const t = 2 * v - 1;
-          return 0.5 + 0.5 * Math.sign(t) * Math.pow(Math.abs(t), 1.7);
+          return 0.5 + 0.5 * Math.sign(t) * Math.pow(Math.abs(t), 1.5);
         };
         rawX.set(soft(px));
         rawY.set(soft(py));
@@ -193,13 +195,13 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
       Math.hypot(
         e.clientX - pointerStartRef.current.x,
         e.clientY - pointerStartRef.current.y,
-      ) > 8
+      ) > 3
     ) {
       pointerDraggedRef.current = true;
     }
-    if (pointerDraggedRef.current) {
-      updatePointerTarget(e.clientX, e.clientY, true);
-    }
+    // Always follow the finger once contact is down, so the tilt feels live
+    // even before the drag threshold is crossed.
+    updatePointerTarget(e.clientX, e.clientY, true);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
