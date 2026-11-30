@@ -238,36 +238,39 @@ function getPencilBuffer(ctx: AudioContext): AudioBuffer {
   const buffer = ctx.createBuffer(1, length, sampleRate);
   const data = buffer.getChannelData(0);
 
-  let pink = 0;
-  let grain = 0.7;
+  let prevWhite = 0;
+  let grainStart = 0.78;
+  let grainTarget = 0.55 + Math.random() * 0.45;
   let maxAbs = 0;
+  const grainStep = Math.max(1, Math.floor(sampleRate * 0.006));
 
   for (let i = 0; i < length; i += 1) {
-    const t = i / sampleRate;
+    const stepOffset = i % grainStep;
+    if (stepOffset === 0 && i > 0) {
+      grainStart = grainTarget;
+      grainTarget = 0.55 + Math.random() * 0.45;
+    }
+
     const white = Math.random() * 2 - 1;
-    // 1-pole pink tilt softens static hiss into a papery noise floor.
-    pink = pink * 0.72 + white * 0.28;
+    // Differentiated high-frequency noise models dry friction over toothy paper.
+    const diff = white - prevWhite * 0.85;
+    prevWhite = white;
 
-    // Smoothed random walk models irregular paper fiber peaks.
-    grain = Math.min(1, Math.max(0.38, grain + (Math.random() - 0.5) * 0.14));
-
-    const ripple =
-      0.72 +
-      0.14 * Math.sin(2 * Math.PI * 19 * t) +
-      0.09 * Math.sin(2 * Math.PI * 43 * t + 1.1) +
-      0.05 * Math.sin(2 * Math.PI * 79 * t + 2.3);
+    // Aperiodic linear micro-envelope (every ~6ms) avoids any vocal periodicity.
+    const grain =
+      grainStart + (grainTarget - grainStart) * (stepOffset / grainStep);
 
     const fiberCatch =
-      Math.random() < 0.015 ? (Math.random() * 2 - 1) * 0.35 : 0;
+      Math.random() < 0.004 ? (Math.random() * 2 - 1) * 0.22 : 0;
 
-    const sample = pink * grain * ripple + fiberCatch;
+    const sample = diff * grain + fiberCatch;
     data[i] = sample;
     const abs = Math.abs(sample);
     if (abs > maxAbs) maxAbs = abs;
   }
 
   if (maxAbs > 0) {
-    const norm = 0.85 / maxAbs;
+    const norm = 0.8 / maxAbs;
     for (let i = 0; i < length; i += 1) {
       data[i] *= norm;
     }
@@ -346,7 +349,7 @@ export function playPencilStroke(options?: PencilStrokeOptions): () => void {
     const buffer = getPencilBuffer(ctx);
     const dur = Math.max(0.14, durationMs / 1000);
     const start = ctx.currentTime + 0.005;
-    const attackEnd = start + Math.min(0.055, dur * 0.16);
+    const attackEnd = start + Math.min(0.035, dur * 0.12);
     const crestTime = start + dur * 0.48;
     const tailStart = start + dur * 0.78;
     const end = start + dur;
@@ -354,40 +357,32 @@ export function playPencilStroke(options?: PencilStrokeOptions): () => void {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
-    src.playbackRate.setValueAtTime(0.94 + Math.random() * 0.14, start);
+    src.playbackRate.setValueAtTime(0.96 + Math.random() * 0.08, start);
     const maxOffset = Math.max(0.05, buffer.duration - dur);
     const offset = Math.random() * maxOffset;
 
+    // Non-resonant Butterworth chain yields dry graphite friction with zero formants.
     const highpass = ctx.createBiquadFilter();
     highpass.type = "highpass";
-    highpass.frequency.setValueAtTime(850, start);
-    highpass.Q.setValueAtTime(0.7, start);
+    highpass.frequency.setValueAtTime(2300, start);
+    highpass.Q.setValueAtTime(0.707, start);
 
-    // Parallel bands separate subtle paper warmth from dry graphite tip friction.
-    const bodyFilter = ctx.createBiquadFilter();
-    bodyFilter.type = "bandpass";
-    bodyFilter.Q.setValueAtTime(2.3, start);
-    bodyFilter.frequency.setValueAtTime(1450, start);
-    bodyFilter.frequency.exponentialRampToValueAtTime(1950, crestTime);
-    bodyFilter.frequency.exponentialRampToValueAtTime(1350, end);
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.Q.setValueAtTime(0.707, start);
+    lowpass.frequency.setValueAtTime(5600, start);
+    lowpass.frequency.exponentialRampToValueAtTime(7600, crestTime);
+    lowpass.frequency.exponentialRampToValueAtTime(4800, end);
 
-    const bodyGain = ctx.createGain();
-    bodyGain.gain.setValueAtTime(0.38, start);
-
-    const tipFilter = ctx.createBiquadFilter();
-    tipFilter.type = "bandpass";
-    tipFilter.Q.setValueAtTime(3.1, start);
-    tipFilter.frequency.setValueAtTime(2550, start);
-    tipFilter.frequency.exponentialRampToValueAtTime(4150, crestTime);
-    tipFilter.frequency.exponentialRampToValueAtTime(2400, end);
-
-    const tipGain = ctx.createGain();
-    tipGain.gain.setValueAtTime(0.62, start);
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = "highshelf";
+    shelf.frequency.setValueAtTime(4500, start);
+    shelf.gain.setValueAtTime(-3, start);
 
     const gain = ctx.createGain();
     const peak = Math.min(
-      0.45,
-      Math.max(0.05, 0.68 * DEFAULT_SOUND_VOLUME * intensity),
+      0.24,
+      Math.max(0.03, 0.34 * DEFAULT_SOUND_VOLUME * intensity),
     );
     gain.gain.setValueAtTime(0.001, start);
     gain.gain.exponentialRampToValueAtTime(peak * 0.78, attackEnd);
@@ -396,12 +391,9 @@ export function playPencilStroke(options?: PencilStrokeOptions): () => void {
     gain.gain.exponentialRampToValueAtTime(0.001, end);
 
     src.connect(highpass);
-    highpass.connect(bodyFilter);
-    bodyFilter.connect(bodyGain);
-    bodyGain.connect(gain);
-    highpass.connect(tipFilter);
-    tipFilter.connect(tipGain);
-    tipGain.connect(gain);
+    highpass.connect(lowpass);
+    lowpass.connect(shelf);
+    shelf.connect(gain);
     gain.connect(ctx.destination);
 
     src.onended = () => {
@@ -409,10 +401,8 @@ export function playPencilStroke(options?: PencilStrokeOptions): () => void {
       try {
         src.disconnect();
         highpass.disconnect();
-        bodyFilter.disconnect();
-        bodyGain.disconnect();
-        tipFilter.disconnect();
-        tipGain.disconnect();
+        lowpass.disconnect();
+        shelf.disconnect();
         gain.disconnect();
       } catch {
         /* already disconnected */

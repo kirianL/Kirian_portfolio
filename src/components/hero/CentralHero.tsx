@@ -45,8 +45,6 @@ import US from "country-flag-icons/react/3x2/US";
 import UY from "country-flag-icons/react/3x2/UY";
 import VE from "country-flag-icons/react/3x2/VE";
 import PillButton from "@/components/ui/PillButton";
-import SoundToggle from "@/components/ui/SoundToggle";
-import HeroNavLinks from "@/components/hero/HeroNavLinks";
 import RotatingContact from "@/components/hero/RotatingContact";
 import RoleTicker from "@/components/hero/RoleTicker";
 import GitHubActivityNote from "@/components/hero/GitHubActivityNote";
@@ -70,8 +68,8 @@ export interface CentralHeroProps {
   roles: string[];
   basedInPrefix: string;
   basedInLocation: string;
-  socialLabel: string;
-  socialUrl: string;
+  socialLabel?: string;
+  socialUrl?: string;
   rolePrefix: string;
   companyName: string;
   companyUrl: string;
@@ -489,8 +487,6 @@ export default function CentralHero({
   roles,
   basedInPrefix,
   basedInLocation,
-  socialLabel,
-  socialUrl,
   rolePrefix,
   companyName,
   companyUrl,
@@ -513,10 +509,6 @@ export default function CentralHero({
   const navLabel = lang === "ES" ? "Acciones principales" : "Hero actions";
   const seeMoreLabel = lang === "ES" ? "ver más" : "see more";
   const seeLessLabel = lang === "ES" ? "ver menos" : "see less";
-  const twitterNote =
-    lang === "ES"
-      ? "Sí, le sigo diciendo\nTwitter aún."
-      : "Yes, I still call it\nTwitter.";
 
   const [crTimeInfo, setCrTimeInfo] = useState(() => getCostaRicaTimeInfo(lang));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -559,14 +551,6 @@ export default function CentralHero({
     delay: 330,
     distance: 12,
     duration: 720,
-    disabled: skipReveal,
-  });
-  const topBarRef = useRiseIn<HTMLDivElement>({
-    start: "now",
-    distance: 8,
-    duration: 560,
-    stagger: 35,
-    selector: "a, button",
     disabled: skipReveal,
   });
   const pronunciationRef = useRiseIn<HTMLSpanElement>({
@@ -831,55 +815,9 @@ export default function CentralHero({
     <>
     <div
       ref={scopeRef}
-      className={`bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 py-4 sm:py-6 flex flex-col${activeId ? " is-dimmed" : ""}`}
+      className={`bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 pb-4 sm:pb-6 flex flex-col${activeId ? " is-dimmed" : ""}`}
     >
       <div className="bio-dimmer" aria-hidden="true" />
-
-      {/* Minimalist top bar (inline editorial nav left, social + sound right) */}
-      <div ref={topBarRef} className="flex items-center justify-between gap-3 sm:gap-4 min-h-[18px] mb-8 sm:mb-10">
-        <HeroNavLinks lang={lang} active="home" />
-        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-          <a
-            href={socialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-mark="circle"
-            onPointerEnter={(e) => {
-              if (e.pointerType === "touch") return;
-              e.currentTarget.classList.remove("touch-managed");
-              onActivate("twitter", e.currentTarget, e.clientX, e.clientY);
-            }}
-            onPointerMove={(e) => {
-              if (e.pointerType !== "touch") {
-                onMove(e.currentTarget, e.clientX, e.clientY);
-              }
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType !== "touch") {
-                onDeactivate("twitter");
-              }
-            }}
-            onFocus={(e) => {
-              if (e.currentTarget.matches(":focus-visible")) {
-                onActivate("twitter", e.currentTarget);
-              }
-            }}
-            onBlur={() => onDeactivate("twitter")}
-            className={getPencilWordClasses(
-              "twitter",
-              handlers,
-              "font-hero-sans text-[13px] sm:text-[14px] leading-none text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200",
-            )}
-          >
-            {socialLabel}
-            <CircleMarkSvg />
-            <span className="bio-hand-note whitespace-pre-line" aria-hidden="true">
-              {twitterNote}
-            </span>
-          </a>
-          <SoundToggle lang={lang} variant="hero" />
-        </div>
-      </div>
 
       {/* Identity Block (Instrument Serif + Pronunciation + Vertical Role Ticker) */}
       <div className="flex flex-col items-start mb-6">

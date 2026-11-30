@@ -68,8 +68,11 @@ export default function HomePage({ lang }: HomePageProps) {
       id="main-content"
       className="relative z-10 w-full bg-transparent text-[#f5f5f5] overflow-x-clip"
     >
-      {/* First Viewport: Top-anchored Hero below persistent dither banner */}
-      <section className="hero-section relative min-h-[100svh] w-full flex flex-col justify-start items-center pt-[clamp(144px,21svh,276px)] pb-10">
+      {/* First Viewport: Editorial Hero anchored cleanly beneath persistent top bar */}
+      <section
+        className="hero-section relative min-h-[calc(100svh-clamp(226px,21svh+82px,358px))] w-full flex flex-col justify-start items-center pb-10"
+        style={{ paddingTop: "calc((var(--hero-scale, 1) - 1) * 82px)" }}
+      >
         <CentralHero
           lang={isEs ? "ES" : "EN"}
           name={data.name}

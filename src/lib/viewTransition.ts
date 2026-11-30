@@ -16,6 +16,27 @@ export function isTouchPrimary(): boolean {
 }
 
 /**
+ * Routes sharing the persistent top dither banner and inline editorial navbar
+ * (`Home`, `Projects`, `Labs`, `About`). Navigating inside this shell updates only
+ * the page body without running a full-screen View Transition snapshot.
+ */
+export function isEditorialShellRoute(path: string): boolean {
+  const base = (path.split(/[?#]/, 1)[0] || "/").replace(/\/+$/, "") || "/";
+  return (
+    base === "/" ||
+    base === "/es" ||
+    base === "/projects" ||
+    base === "/es/projects" ||
+    base === "/experiments" ||
+    base === "/experimentos" ||
+    base === "/es/experiments" ||
+    base === "/es/experimentos" ||
+    base === "/about" ||
+    base === "/es/about"
+  );
+}
+
+/**
  * Mark the element that should fly between pages. View-transition names must
  * be unique, so clear any previous mark first — only the clicked card keeps
  * it, and its counterpart on the next page uses the same static name.

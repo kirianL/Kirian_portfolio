@@ -26,6 +26,12 @@ const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
 // page blank, so the wait is capped and the split is rebuilt when fonts land.
 const FONT_WAIT = 260;
 
+let sessionNavigated = false;
+
+export function markSessionNavigated(): void {
+  sessionNavigated = true;
+}
+
 function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&
@@ -254,7 +260,7 @@ export function useRiseIn<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     const opts = optionsRef.current;
     if (!el || opts.disabled || prefersReducedMotion()) return;
-    if (isReturningFlight()) return;
+    if (isReturningFlight() || sessionNavigated) return;
 
     const targets = opts.selector
       ? Array.from(el.querySelectorAll<HTMLElement>(opts.selector))
@@ -296,7 +302,7 @@ export function useLineReveal<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     const opts = optionsRef.current;
     if (!el || opts.disabled || prefersReducedMotion()) return;
-    if (isReturningFlight()) return;
+    if (isReturningFlight() || sessionNavigated) return;
 
     // A block with live children is React's, not ours: give it the block rise
     // rather than trading its nodes for a nicer split.

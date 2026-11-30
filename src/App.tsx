@@ -11,9 +11,12 @@ import Lenis from "lenis";
 import { bind } from "cuelume";
 import { initSound, installSoundUnlock } from "@/lib/sound";
 import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
+import { markSessionNavigated } from "@/lib/reveal";
+import { isEditorialShellRoute } from "@/lib/viewTransition";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
+import EditorialHeroHeader from "@/components/hero/EditorialHeroHeader";
 import HomePage from "@/pages/HomePage";
 import WorkDetail from "@/components/work/WorkDetail";
 
@@ -95,16 +98,27 @@ export default function App() {
   const currentKeyRef = useRef(locationKey);
   currentKeyRef.current = locationKey;
   const restoringRef = useRef(false);
-  const routeAnimRef = useRef<{ path: string; animate: boolean }>({
+  const showHeroShell = isEditorialShellRoute(pathname);
+  const routeAnimRef = useRef<{
+    path: string;
+    mode: "none" | "editorial" | "fallback";
+  }>({
     path: pathname,
-    animate: false,
+    mode: "none",
   });
   if (routeAnimRef.current.path !== pathname) {
+    markSessionNavigated();
+    const isFlying =
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.vt === "flying";
+    const mode = isFlying
+      ? "none"
+      : isEditorialShellRoute(routeAnimRef.current.path) && showHeroShell
+        ? "editorial"
+        : "fallback";
     routeAnimRef.current = {
       path: pathname,
-      animate:
-        typeof document !== "undefined" &&
-        document.documentElement.dataset.vt !== "flying",
+      mode,
     };
   }
 
@@ -205,7 +219,10 @@ export default function App() {
       shouldRestore = true;
     } else if (
       navigationType === "POP" ||
-      ((pathname === "/" || pathname === "/es") &&
+      ((pathname === "/" ||
+        pathname === "/es" ||
+        pathname === "/projects" ||
+        pathname === "/es/projects") &&
         readRememberedScroll(pathname) !== null)
     ) {
       // Back/forward or returning to Home from a project detail: restore the
@@ -305,13 +322,14 @@ export default function App() {
   }, [pathname, locationKey, navigationType]);
 
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
-  const showHeroBanner =
-    cleanPath === "/" ||
-    cleanPath === "/es" ||
-    cleanPath === "/experiments" ||
-    cleanPath === "/experimentos" ||
-    cleanPath === "/es/experiments" ||
-    cleanPath === "/es/experimentos";
+  const heroActiveTab: "home" | "projects" | "labs" | "about" =
+    cleanPath.includes("/projects")
+      ? "projects"
+      : cleanPath.includes("/experiments") || cleanPath.includes("/experimentos")
+        ? "labs"
+        : cleanPath.includes("/about")
+          ? "about"
+          : "home";
 
   return (
     <>
@@ -322,44 +340,55 @@ export default function App() {
         {isEs ? "Saltar al contenido principal" : "Skip to main content"}
       </a>
 
-      <div className={`relative min-h-[100svh] ${showHeroBanner ? "bg-[#0a0a0a]" : ""}`}>
-        {showHeroBanner && <RedDitherBanner />}
-        <Suspense fallback={null}>
-          <div
-            key={pathname}
-            className={routeAnimRef.current.animate ? "route-fallback-enter" : undefined}
-          >
-            <Routes>
-              <Route path="/" element={<HomePage lang="en" />} />
-              <Route path="/es" element={<HomePage lang="es" />} />
-              <Route path="/es/" element={<HomePage lang="es" />} />
-              <Route path="/projects" element={<ProjectsPage lang="en" />} />
-              <Route path="/projects/" element={<ProjectsPage lang="en" />} />
-              <Route path="/es/projects" element={<ProjectsPage lang="es" />} />
-              <Route path="/es/projects/" element={<ProjectsPage lang="es" />} />
-              {/* The showroom is gone: /work just sends you back home. */}
-              <Route path="/work" element={<Navigate to="/" replace />} />
-              <Route path="/work/" element={<Navigate to="/" replace />} />
-              <Route path="/work/:slug" element={<WorkDetail lang="en" />} />
-              <Route path="/es/work" element={<Navigate to="/es" replace />} />
-              <Route path="/es/work/" element={<Navigate to="/es" replace />} />
-              <Route path="/es/work/:slug" element={<WorkDetail lang="es" />} />
-              <Route path="/about" element={<AboutPage lang="en" />} />
-              <Route path="/about/" element={<AboutPage lang="en" />} />
-              <Route path="/es/about" element={<AboutPage lang="es" />} />
-              <Route path="/es/about/" element={<AboutPage lang="es" />} />
-              <Route path="/experimentos" element={<ExperimentsPage lang="es" />} />
-              <Route path="/experimentos/" element={<ExperimentsPage lang="es" />} />
-              <Route path="/es/experimentos" element={<ExperimentsPage lang="es" />} />
-              <Route path="/es/experimentos/" element={<ExperimentsPage lang="es" />} />
-              <Route path="/experiments" element={<ExperimentsPage lang="en" />} />
-              <Route path="/experiments/" element={<ExperimentsPage lang="en" />} />
-              <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
-              <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </div>
-        </Suspense>
+      <div className={`hero-shell relative min-h-[100svh] ${showHeroShell ? "bg-[#0a0a0a]" : ""}`}>
+        {showHeroShell && <RedDitherBanner />}
+        {showHeroShell && (
+          <EditorialHeroHeader lang={isEs ? "ES" : "EN"} active={heroActiveTab} />
+        )}
+        <div className="hero-shell-content">
+          <Suspense fallback={null}>
+            <div
+              key={pathname}
+              className={
+                routeAnimRef.current.mode === "editorial"
+                  ? "editorial-content-enter"
+                  : routeAnimRef.current.mode === "fallback"
+                    ? "route-fallback-enter"
+                    : undefined
+              }
+            >
+              <Routes>
+                <Route path="/" element={<HomePage lang="en" />} />
+                <Route path="/es" element={<HomePage lang="es" />} />
+                <Route path="/es/" element={<HomePage lang="es" />} />
+                <Route path="/projects" element={<ProjectsPage lang="en" />} />
+                <Route path="/projects/" element={<ProjectsPage lang="en" />} />
+                <Route path="/es/projects" element={<ProjectsPage lang="es" />} />
+                <Route path="/es/projects/" element={<ProjectsPage lang="es" />} />
+                {/* The showroom is gone: /work just sends you back home. */}
+                <Route path="/work" element={<Navigate to="/" replace />} />
+                <Route path="/work/" element={<Navigate to="/" replace />} />
+                <Route path="/work/:slug" element={<WorkDetail lang="en" />} />
+                <Route path="/es/work" element={<Navigate to="/es" replace />} />
+                <Route path="/es/work/" element={<Navigate to="/es" replace />} />
+                <Route path="/es/work/:slug" element={<WorkDetail lang="es" />} />
+                <Route path="/about" element={<AboutPage lang="en" />} />
+                <Route path="/about/" element={<AboutPage lang="en" />} />
+                <Route path="/es/about" element={<AboutPage lang="es" />} />
+                <Route path="/es/about/" element={<AboutPage lang="es" />} />
+                <Route path="/experimentos" element={<ExperimentsPage lang="es" />} />
+                <Route path="/experimentos/" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experimentos" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experimentos/" element={<ExperimentsPage lang="es" />} />
+                <Route path="/experiments" element={<ExperimentsPage lang="en" />} />
+                <Route path="/experiments/" element={<ExperimentsPage lang="en" />} />
+                <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </div>
+          </Suspense>
+        </div>
       </div>
 
       <SpeedInsights />

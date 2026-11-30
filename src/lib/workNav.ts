@@ -15,15 +15,22 @@
  * one transition instead of replaying every intermediate detail.
  */
 export interface WorkNavState {
-  workFrom: "home" | "work";
+  workFrom: "home" | "projects" | "work";
   workFromPath: string;
   workHomeSteps?: number;
+  workOriginPath?: string;
 }
 
 export function readWorkNavState(state: unknown): WorkNavState | null {
   if (!state || typeof state !== "object") return null;
   const value = state as Partial<WorkNavState>;
-  if (value.workFrom !== "home" && value.workFrom !== "work") return null;
+  if (
+    value.workFrom !== "home" &&
+    value.workFrom !== "projects" &&
+    value.workFrom !== "work"
+  ) {
+    return null;
+  }
   if (typeof value.workFromPath !== "string") return null;
   return {
     workFrom: value.workFrom,
@@ -31,6 +38,10 @@ export function readWorkNavState(state: unknown): WorkNavState | null {
     workHomeSteps:
       typeof value.workHomeSteps === "number" && value.workHomeSteps > 0
         ? value.workHomeSteps
+        : undefined,
+    workOriginPath:
+      typeof value.workOriginPath === "string"
+        ? value.workOriginPath
         : undefined,
   };
 }
@@ -41,6 +52,17 @@ export function workOpenedFromHome(homePath: string): WorkNavState {
     workFrom: "home",
     workFromPath: homePath,
     workHomeSteps: 1,
+    workOriginPath: homePath,
+  };
+}
+
+/** State for a case study card clicked on the projects page. */
+export function workOpenedFromProjects(projectsPath: string): WorkNavState {
+  return {
+    workFrom: "projects",
+    workFromPath: projectsPath,
+    workHomeSteps: 1,
+    workOriginPath: projectsPath,
   };
 }
 
@@ -56,5 +78,10 @@ export function workOpenedFromWork(
       typeof current?.workHomeSteps === "number"
         ? current.workHomeSteps + 1
         : undefined,
+    workOriginPath:
+      current?.workOriginPath ??
+      (current?.workFrom === "projects" || current?.workFrom === "home"
+        ? current.workFromPath
+        : undefined),
   };
 }

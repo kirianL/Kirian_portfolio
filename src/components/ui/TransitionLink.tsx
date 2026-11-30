@@ -1,7 +1,11 @@
 import * as React from "react";
 import { Link, useLocation, useNavigate, type LinkProps } from "react-router-dom";
+import { isRouteLoaded, preloadRoute } from "@/lib/prefetch";
 import { clearRememberedScroll } from "@/lib/scrollMemory";
-import { navigatePageWithTransition } from "@/lib/viewTransition";
+import {
+  isEditorialShellRoute,
+  navigatePageWithTransition,
+} from "@/lib/viewTransition";
 
 export interface TransitionLinkProps extends LinkProps {
   transitionDir?: "page" | "fade" | "next" | "prev";
@@ -70,6 +74,21 @@ export const TransitionLink = React.forwardRef<HTMLAnchorElement, TransitionLink
       }
 
       const scrollY = preserveScroll ? window.scrollY : 0;
+      const staysInEditorialShell =
+        isEditorialShellRoute(location.pathname) &&
+        isEditorialShellRoute(targetPathname);
+
+      if (staysInEditorialShell) {
+        if (isRouteLoaded(targetPathname)) {
+          navigate(to, { replace, state });
+          return;
+        }
+        void preloadRoute(targetPathname, 450).then(() => {
+          navigate(to, { replace, state });
+        });
+        return;
+      }
+
       navigatePageWithTransition(
         () => navigate(to, { replace, state }),
         targetPathname,

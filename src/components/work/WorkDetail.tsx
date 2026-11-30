@@ -74,37 +74,47 @@ function WorkDetailView({ lang }: WorkDetailProps) {
 
   // Return to whichever page the project was opened from. The origin travels
   // in this history entry's state: a detail opened from another detail goes
-  // back sideways, while one opened from the home carousel flies into its card.
+  // back sideways, while one opened from the home carousel or projects page
+  // flies back into its card.
   const homePath = isEs ? "/es" : "/";
+  const projectsPath = isEs ? "/es/projects" : "/projects";
   const projectHref = isEs ? `/es/work/${slug}` : `/work/${slug}`;
   const navState = readWorkNavState(location.state);
+  const originIsProjects =
+    navState?.workFrom === "projects" ||
+    Boolean(navState?.workOriginPath?.includes("/projects"));
+  const returnPath = originIsProjects ? projectsPath : homePath;
+  const returnFallbackSelector = originIsProjects
+    ? "#projects-work"
+    : "#selected-work";
 
-  // Shared-element return: the hero flies into its card on the home track. A
-  // chain of projects can pop several entries at once and still land on the
-  // carousel in a single transition.
+  // Shared-element return: the hero flies back into its card. A chain of
+  // projects can pop several entries at once and still land back on the origin
+  // page in a single transition.
   const goToSelectedWork = (steps?: number) => {
     if (!item) {
-      navigate(homePath);
+      navigate(returnPath);
       return;
     }
-    const goHome = () => {
+    const goOrigin = () => {
       if (typeof steps === "number" && steps < 0) navigate(steps);
-      else navigate(homePath);
+      else navigate(returnPath);
     };
-    const scrollY = readRememberedScroll(homePath) ?? 0;
+    const scrollY = readRememberedScroll(returnPath) ?? 0;
     if (!heroIsInView()) {
-      // Scrolled past the hero ("Back to selected work" at the bottom, Escape
-      // far down): there is no visible end to fly from, so the snapshot would
-      // be captured above the viewport and streak down. The page change hides
-      // the hero and lands home at the remembered position as a plain fade.
-      navigateWithTransition(goHome, {
+      // Scrolled past the hero ("Back to selected work" / "Back to projects"
+      // at the bottom, or Escape far down): there is no visible end to fly
+      // from, so the snapshot would be captured above the viewport and streak
+      // down. The page change hides the hero and lands at the remembered
+      // position as a plain fade.
+      navigateWithTransition(goOrigin, {
         dir: "fade",
         scrollY,
-        awaitSelector: "#selected-work",
+        awaitSelector: returnFallbackSelector,
       });
       return;
     }
-    navigateWithTransition(goHome, {
+    navigateWithTransition(goOrigin, {
       scrollY,
       sharedHref: projectHref,
     });
@@ -112,7 +122,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
 
   const goBack = () => {
     if (!item) {
-      navigate(homePath);
+      navigate(returnPath);
       return;
     }
     if (navState?.workFrom === "work") {
@@ -126,9 +136,13 @@ function WorkDetailView({ lang }: WorkDetailProps) {
       });
       return;
     }
-    // Opened from the carousel (or directly, with no recorded origin): go home
-    // and let the hero fly back into the matching card.
-    goToSelectedWork(navState?.workFrom === "home" ? -1 : undefined);
+    // Opened from the carousel or projects page (or directly, with no
+    // recorded origin): return and let the hero fly back into the matching card.
+    goToSelectedWork(
+      navState?.workFrom === "home" || navState?.workFrom === "projects"
+        ? -1
+        : undefined,
+    );
   };
 
   const [ready, setReady] = useState(false);
@@ -777,7 +791,13 @@ function WorkDetailView({ lang }: WorkDetailProps) {
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M19 12H5m7 7-7-7 7-7" />
             </svg>
-            {isEs ? "Volver al trabajo seleccionado" : "Back to selected work"}
+            {originIsProjects
+              ? isEs
+                ? "Volver a proyectos"
+                : "Back to projects"
+              : isEs
+                ? "Volver al trabajo seleccionado"
+                : "Back to selected work"}
           </button>
           <span className="font-hero-sans text-[11px] tabular-nums text-[#f5f5f540]">
             {item.year}

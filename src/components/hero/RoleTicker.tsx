@@ -17,6 +17,10 @@ function useMeasuredWidth() {
     }
 
     if (node && typeof ResizeObserver !== "undefined") {
+      const rectWidth = node.getBoundingClientRect().width;
+      if (rectWidth > 0) {
+        setWidth(rectWidth);
+      }
       const observer = new ResizeObserver(([entry]) => {
         if (entry) {
           setWidth(entry.contentRect.width);
@@ -41,6 +45,7 @@ const pillClassName =
 
 export default function RoleTicker({ roles }: RoleTickerProps) {
   const [index, setIndex] = useState(0);
+  const [hasCycled, setHasCycled] = useState(false);
   const [measureRef, width] = useMeasuredWidth();
   const shouldReduceMotion = Boolean(useReducedMotion());
 
@@ -51,6 +56,7 @@ export default function RoleTicker({ roles }: RoleTickerProps) {
     }
 
     const id = setInterval(() => {
+      setHasCycled(true);
       setIndex((i) => (i + 1) % roles.length);
     }, 3000);
 
@@ -82,7 +88,11 @@ export default function RoleTicker({ roles }: RoleTickerProps) {
         aria-hidden="true"
         initial={false}
         animate={{ width: width > 0 ? width + 16 : "auto" }}
-        transition={{ type: "spring", stiffness: 180, damping: 24 }}
+        transition={
+          hasCycled
+            ? { type: "spring", stiffness: 180, damping: 24 }
+            : { duration: 0 }
+        }
         className={pillClassName}
       >
         <span ref={measureRef} className="relative inline-flex">
