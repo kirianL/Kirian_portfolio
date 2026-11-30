@@ -181,6 +181,14 @@ export interface RiseOptions {
   /** `now` plays on mount, `view` waits until the block is near the viewport. */
   start?: "now" | "view";
   disabled?: boolean;
+  /**
+   * Play on a route that is entered after the first navigation.
+   *
+   * The session gate exists so a page reached from another one does not replay
+   * the whole entrance (see `markSessionNavigated`). A route that owns its own
+   * first-visit flag — Labs — opts out and decides with `disabled` instead.
+   */
+  bypassSessionGate?: boolean;
 }
 
 function revealBlocks(targets: HTMLElement[], opts: RiseOptions) {
@@ -260,7 +268,8 @@ export function useRiseIn<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     const opts = optionsRef.current;
     if (!el || opts.disabled || prefersReducedMotion()) return;
-    if (isReturningFlight() || sessionNavigated) return;
+    if (isReturningFlight()) return;
+    if (sessionNavigated && !opts.bypassSessionGate) return;
 
     const targets = opts.selector
       ? Array.from(el.querySelectorAll<HTMLElement>(opts.selector))
@@ -289,6 +298,8 @@ export interface LineRevealOptions {
   /** `now` plays on mount, `view` waits until the block is near the viewport. */
   start?: "now" | "view";
   disabled?: boolean;
+  /** See `RiseOptions.bypassSessionGate`. */
+  bypassSessionGate?: boolean;
 }
 
 export function useLineReveal<T extends HTMLElement = HTMLDivElement>(
@@ -302,7 +313,8 @@ export function useLineReveal<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     const opts = optionsRef.current;
     if (!el || opts.disabled || prefersReducedMotion()) return;
-    if (isReturningFlight() || sessionNavigated) return;
+    if (isReturningFlight()) return;
+    if (sessionNavigated && !opts.bypassSessionGate) return;
 
     // A block with live children is React's, not ours: give it the block rise
     // rather than trading its nodes for a nicer split.

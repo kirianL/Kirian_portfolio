@@ -7,11 +7,19 @@ import SpriteStackCanvas, {
   type TimeOfDay,
 } from "@/components/experiments/SpriteStackCanvas";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
 
 interface ExperimentsPageProps {
   lang?: "en" | "es";
 }
+
+/**
+ * Labs owns its entrance: arriving from Home counts as "the first time", so
+ * the hero plays the same staggered rise the home column uses. Coming back
+ * later in the session lands at rest.
+ */
+let labsRevealedOnce = false;
 
 const LIGHTING_ORDER: LightingMode[] = ["neon", "studio", "flat"];
 const TIME_MODE_ORDER: Array<"auto" | TimeOfDay> = ["auto", "day", "sunset", "night"];
@@ -53,6 +61,56 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   const [experiment, setExperiment] = useState<ExperimentId>("ps1");
   const [autoRotate, setAutoRotate] = useState(true);
   const [exploded, setExploded] = useState(false);
+
+  // Same choreography as the home hero, played only on the first Labs visit of
+  // the session: title split into words, then subtitle, selector, stage and
+  // controls rising in the order the eye travels down the column.
+  const skipReveal = React.useMemo(() => labsRevealedOnce, []);
+  React.useEffect(() => {
+    labsRevealedOnce = true;
+  }, []);
+
+  const titleRef = useLineReveal<HTMLHeadingElement>({
+    unit: "words",
+    mask: true,
+    start: "now",
+    delay: 40,
+    stagger: 55,
+    duration: 760,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const subtitleRef = useRiseIn<HTMLParagraphElement>({
+    start: "now",
+    delay: 200,
+    distance: 8,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const selectorRef = useRiseIn<HTMLElement>({
+    start: "now",
+    delay: 240,
+    distance: 8,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const stageRef = useRiseIn<HTMLDivElement>({
+    start: "now",
+    delay: 330,
+    distance: 14,
+    duration: 720,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const controlsRef = useRiseIn<HTMLDivElement>({
+    start: "now",
+    delay: 430,
+    distance: 8,
+    selector: "button",
+    stagger: 28,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
 
   // Exp 01: PS1 + PVM
   const [powerOn, setPowerOn] = useState(true);
@@ -193,14 +251,21 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
 
           {/* Editorial Title + Minimal Experiment Switcher */}
           <div className="flex flex-col items-start">
-            <h1 className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]">
+            <h1
+              ref={titleRef}
+              className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]"
+            >
               {isEs ? "Experimentos" : "Experiments"}
             </h1>
-            <p className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]">
+            <p
+              ref={subtitleRef}
+              className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]"
+            >
               {subtitle}
             </p>
 
             <nav
+              ref={selectorRef}
               aria-label={isEs ? "Selector de experimentos" : "Experiments selector"}
               className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5"
             >
@@ -226,7 +291,10 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
         </div>
 
         {/* Open floating sprite stage directly over #0a0a0a */}
-        <div className="relative z-10 w-full max-w-[760px] mx-auto mt-8 sm:mt-12 px-2">
+        <div
+          ref={stageRef}
+          className="relative z-10 w-full max-w-[760px] mx-auto mt-8 sm:mt-12 px-2"
+        >
           <SpriteStackCanvas
             basePath={basePath}
             experiment={experiment}
@@ -247,7 +315,10 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
         </div>
 
         {/* Contextual ultra-minimal ghost text controls */}
-        <div className="relative z-10 mt-2 flex flex-wrap items-center justify-center gap-5 px-6">
+        <div
+          ref={controlsRef}
+          className="relative z-10 mt-2 flex flex-wrap items-center justify-center gap-5 px-6"
+        >
           {experiment === "ps1" && (
             <>
               <button
