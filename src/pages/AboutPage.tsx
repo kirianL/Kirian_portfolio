@@ -315,11 +315,15 @@ export default function AboutPage({ lang }: AboutPageProps) {
           >
             {isEs ? (
               <>
-                Soy un <strong className="font-medium text-[#f5f5f5]">ingeniero de software</strong> de Limón, Costa Rica. Desde 2023 vivo en Guápiles, donde diseño y construyo productos digitales de punta a punta.
+                Soy un <strong className="font-medium text-[#f5f5f5]">ingeniero de software</strong> de Limón,{" "}
+                <span className="whitespace-nowrap">Costa Rica</span>. Desde 2023 vivo en Guápiles, donde diseño y construyo productos digitales de{" "}
+                <span className="whitespace-nowrap">punta a punta</span>.
               </>
             ) : (
               <>
-                I'm a <strong className="font-medium text-[#f5f5f5]">software engineer</strong> from Limón, Costa Rica. Based in Guápiles since 2023, I design and build digital products end to end.
+                I'm a <strong className="font-medium text-[#f5f5f5]">software engineer</strong> from Limón,{" "}
+                <span className="whitespace-nowrap">Costa Rica</span>. Based in Guápiles since 2023, I design and build digital products{" "}
+                <span className="whitespace-nowrap">end to end</span>.
               </>
             )}
           </p>
