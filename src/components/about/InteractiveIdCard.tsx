@@ -53,6 +53,18 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
   const flippingRef = useRef(false);
   const flipRunRef = useRef(0);
 
+  // Gentle floating animation: the card breathes up and down.
+  const floatY = useMotionValue(0);
+  useEffect(() => {
+    if (reducedMotion) return;
+    const controls = animate(floatY, [0, -7, 0], {
+      duration: 3.6,
+      repeat: Infinity,
+      ease: "easeInOut",
+    });
+    return () => controls.stop();
+  }, [floatY, reducedMotion]);
+
   const flipSin = useTransform(flipVal, (f) =>
     Math.sin(clamp01(f / 180) * Math.PI),
   );
@@ -269,6 +281,7 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
           onClick={handleCardClick}
           onKeyDown={handleKeyDown}
           style={{
+            y: floatY,
             rotateX,
             rotateY: totalRotateY,
             scale: cardScale,
