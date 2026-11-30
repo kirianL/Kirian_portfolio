@@ -185,10 +185,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
           {/* Row 2: Campus & Graduation + Path */}
           <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
             {/* Photos - shown below text on mobile, left on desktop */}
-            <div className="relative flex items-center justify-center md:justify-end min-h-[180px] md:min-h-[200px] order-2 md:order-1">
-              <div className="relative w-[220px] h-[170px] sm:w-[260px] sm:h-[210px] md:w-[225px] md:h-[175px]">
-                {renderPolaroid(0, -5, "absolute left-0 top-1 w-[110px] sm:w-[140px] md:w-[124px] z-10")}
-                {renderPolaroid(1, 4.5, "absolute right-0 top-5 w-[110px] sm:w-[140px] md:w-[124px] z-20")}
+            <div className="relative flex items-center justify-center md:justify-end min-h-[200px] md:min-h-[200px] order-2 md:order-1">
+              <div className="relative w-[200px] h-[220px] sm:w-[260px] sm:h-[210px] md:w-[225px] md:h-[175px]">
+                {renderPolaroid(0, -5, "absolute left-2 top-0 w-[100px] sm:w-[140px] md:w-[124px] z-10")}
+                {renderPolaroid(1, 4.5, "absolute right-2 top-12 sm:top-5 w-[100px] sm:w-[140px] md:w-[124px] z-20")}
               </div>
             </div>
 
@@ -278,10 +278,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
           {/* Row 3: Dog & Limón + Outside of work */}
           <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
             {/* Photos - shown below text on mobile, left on desktop */}
-            <div className="relative flex items-center justify-center md:justify-end min-h-[190px] order-2 md:order-1">
-              <div className="relative w-[220px] h-[180px] sm:w-[260px] sm:h-[215px] md:w-[225px] md:h-[180px]">
-                {renderPolaroid(2, -4.5, "absolute left-0 top-0 w-[110px] sm:w-[140px] md:w-[124px] z-10")}
-                {renderPolaroid(3, 5, "absolute right-0 top-6 w-[110px] sm:w-[140px] md:w-[124px] z-20")}
+            <div className="relative flex items-center justify-center md:justify-end min-h-[200px] order-2 md:order-1">
+              <div className="relative w-[200px] h-[220px] sm:w-[260px] sm:h-[215px] md:w-[225px] md:h-[180px]">
+                {renderPolaroid(2, -4.5, "absolute left-2 top-0 w-[100px] sm:w-[140px] md:w-[124px] z-10")}
+                {renderPolaroid(3, 5, "absolute right-2 top-12 sm:top-6 w-[100px] sm:w-[140px] md:w-[124px] z-20")}
               </div>
             </div>
 
