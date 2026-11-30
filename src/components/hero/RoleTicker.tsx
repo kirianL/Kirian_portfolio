@@ -92,7 +92,7 @@ export default function RoleTicker({ roles }: RoleTickerProps) {
               initial={{ y: 10, opacity: 0, filter: "blur(4px)" }}
               animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
               exit={{ y: -10, opacity: 0, filter: "blur(4px)" }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
               className={isLimonense ? "role-limonense-glow" : undefined}
             >
               {currentRole}

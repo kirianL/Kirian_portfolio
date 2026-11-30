@@ -1,0 +1,58 @@
+/* Cambio lightbox support for the work case studies.
+ *
+ * The shared-layout morph itself is owned by Cambio, which sets
+ * `position: fixed; top: 50%; left: 50%; translate: -50% -50%` inline on the
+ * popup. Nothing here may override `transform` or `translate` on
+ * `.cambio-work-popup`, or the morph would start from the wrong origin. */
+
+.cambio-work-trigger {
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cambio-work-trigger:focus-visible {
+  outline: 2px solid #d1c5ad;
+  outline-offset: 4px;
+}
+
+/* Keep the blur stable while the backdrop fades so Safari does not repaint the
+   whole viewport on every frame of the open transition. */
+.cambio-work-backdrop {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  isolation: isolate;
+  will-change: opacity;
+}
+
+/* The popup is already drag-dismissible through Cambio; restating the touch
+   action keeps the gesture from being claimed by the browser scroll layer. */
+.cambio-work-popup {
+  touch-action: none;
+  isolation: isolate;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cambio-work-popup img,
+.cambio-work-popup video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cambio-work-hud,
+  .cambio-work-hud * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

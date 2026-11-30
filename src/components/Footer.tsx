@@ -756,7 +756,7 @@ export default function Footer() {
             href={defaultTrack.songUrl}
             target="_blank"
             rel="noopener noreferrer"
-            data-cuelume-hover="tick"
+            
             className="spotify-track-container text-[#1DB954] dark:text-[#1ED760] no-underline font-medium inline-flex items-center gap-1.5 cursor-pointer text-center relative"
           >
             <span className="relative inline-flex items-center">
@@ -858,7 +858,7 @@ export default function Footer() {
 
           <span
             id="game-container"
-            data-cuelume-hover="tick"
+            
             data-cuelume-press=""
             data-cuelume-release=""
             className="game-track-container text-sky-700 dark:text-sky-400 no-underline font-medium inline-flex items-center gap-1.5 cursor-default text-center"
@@ -888,7 +888,7 @@ export default function Footer() {
           ref={devWidgetRef}
           id="dev-status-widget"
           onClick={handleDevStatusClick}
-          data-cuelume-hover="tick"
+          
           className="flex transition-opacity duration-300 flex-col sm:flex-row items-center justify-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-center leading-relaxed max-w-full px-2 cursor-pointer"
         >
           <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
@@ -925,31 +925,31 @@ export default function Footer() {
       <div className="flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-mono text-grayscale-11 pt-1">
         <Link
           to={isEs ? "/es/about" : "/about"}
-          data-cuelume-hover="tick"
+          
           className="hover:text-grayscale-12 transition-colors"
         >
           {isEs ? "Sobre mí" : "About"}
         </Link>
-        <span className="text-grayscale-5 select-none">·</span>
+        <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
         <Link
           to={isEs ? "/es/privacy" : "/privacy"}
-          data-cuelume-hover="tick"
+          
           className="hover:text-grayscale-12 transition-colors"
         >
           {isEs ? "Privacidad" : "Privacy"}
         </Link>
-        <span className="text-grayscale-5 select-none">·</span>
+        <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
         <Link
           to={isEs ? "/es/contact" : "/contact"}
-          data-cuelume-hover="tick"
+          
           className="hover:text-grayscale-12 transition-colors"
         >
           {isEs ? "Contacto" : "Contact"}
         </Link>
-        <span className="text-grayscale-5 select-none">·</span>
+        <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
         <a
           href="/llms.txt"
-          data-cuelume-hover="tick"
+          
           className="hover:text-grayscale-12 transition-colors"
         >
           llms.txt
@@ -964,21 +964,21 @@ export default function Footer() {
             href="https://is-agentic.com/scan/kirian.dev"
             target="_blank"
             rel="noopener noreferrer"
-            data-cuelume-hover="tick"
+            
             title="Agent readiness 100/100"
             className="underline underline-offset-2 decoration-grayscale-4 hover:decoration-grayscale-11 text-grayscale-11 hover:text-grayscale-12 transition-colors"
           >
             Is Agentic
           </a>
         </span>
-        <span className="text-grayscale-5 select-none">·</span>
+        <span className="text-grayscale-5 select-none" aria-hidden="true">/</span>
         <span className="inline-flex items-center gap-1">
           <span className="text-grayscale-12 font-medium">100</span>
           <a
             href="https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fkirian.dev%2F&form_factor=mobile"
             target="_blank"
             rel="noopener noreferrer"
-            data-cuelume-hover="tick"
+            
             title="Google Lighthouse 100"
             className="underline underline-offset-2 decoration-grayscale-4 hover:decoration-grayscale-11 text-grayscale-11 hover:text-grayscale-12 transition-colors"
           >
@@ -993,7 +993,7 @@ export default function Footer() {
       <p
         ref={statsRef}
         id="posthog-stats"
-        className="transition-opacity duration-300 opacity-100"
+        className="transition-opacity duration-300 opacity-100 tabular-nums"
       >
         {initialStatsText}
       </p>

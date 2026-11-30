@@ -8,8 +8,8 @@ import {
   useNavigationType,
 } from "react-router-dom";
 import Lenis from "lenis";
-import { bind, setVolume } from "cuelume";
-import { installSoundUnlock } from "@/lib/sound";
+import { bind } from "cuelume";
+import { initSound, installSoundUnlock } from "@/lib/sound";
 import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
@@ -96,14 +96,15 @@ export default function App() {
   const restoringRef = useRef(false);
 
   useEffect(() => {
-    try {
-      setVolume(1.6);
-    } catch {}
+    const removeSoundInit = initSound();
     // Wake the shared AudioContext on the first real gesture so the first
     // hover/press is never silent (cuelume drops sounds before activation).
     const removeUnlock = installSoundUnlock();
     initPostHogOnce();
-    return removeUnlock;
+    return () => {
+      removeSoundInit();
+      removeUnlock();
+    };
   }, []);
 
   // Re-bind cuelume declarative sound attributes on route changes
@@ -323,8 +324,8 @@ export default function App() {
           <Route path="/experimentos/" element={<ExperimentsPage lang="es" />} />
           <Route path="/es/experimentos" element={<ExperimentsPage lang="es" />} />
           <Route path="/es/experimentos/" element={<ExperimentsPage lang="es" />} />
-          <Route path="/experiments" element={<ExperimentsPage lang="es" />} />
-          <Route path="/experiments/" element={<ExperimentsPage lang="es" />} />
+          <Route path="/experiments" element={<ExperimentsPage lang="en" />} />
+          <Route path="/experiments/" element={<ExperimentsPage lang="en" />} />
           <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
           <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
           <Route path="*" element={<NotFoundPage />} />

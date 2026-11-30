@@ -1,9 +1,64 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import discordLogo from "@/assets/Logos/social/discord-blurple.svg";
 import instagramLogo from "@/assets/Logos/social/instagram-2022.svg";
 import linkedinLogo from "@/assets/Logos/social/linkedin-icon.svg";
+
+function CopyCheckIcon({ copied }: { copied: boolean }) {
+  const reducedMotion = useReducedMotion() ?? false;
+  const transition = reducedMotion
+    ? { duration: 0 }
+    : {
+        d: { type: "spring" as const, stiffness: 420, damping: 32, mass: 0.75 },
+        opacity: { duration: 0.14, ease: [0.23, 1, 0.32, 1] as const },
+      };
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
+        copied ? "text-[#34d399]" : "text-[#f5f5f5]/60"
+      }`}
+    >
+      <motion.path
+        initial={false}
+        animate={{
+          d: copied
+            ? "M 4.5 12.5 L 9.5 17.5 L 14.5 12.5 L 19.5 7.5"
+            : "M 9 9 L 9 20 L 20 20 L 20 9",
+          opacity: 1,
+        }}
+        transition={transition}
+      />
+      <motion.path
+        initial={false}
+        animate={{
+          d: copied ? "M 9.5 17.5 L 19.5 7.5" : "M 9 9 L 20 9",
+          opacity: copied ? 0 : 1,
+        }}
+        transition={transition}
+      />
+      <motion.path
+        initial={false}
+        animate={{
+          d: copied
+            ? "M 4.5 12.5 L 4.5 12.5 L 9.5 17.5 L 14.5 12.5 L 14.5 12.5"
+            : "M 5.5 15 L 4 15 L 4 4 L 15 4 L 15 5.5",
+          opacity: copied ? 0 : 1,
+        }}
+        transition={transition}
+      />
+    </svg>
+  );
+}
 
 interface RotatingContactProps {
   email: string;
@@ -11,7 +66,8 @@ interface RotatingContactProps {
   discordUser: string;
   instagramUrl: string;
   linkedinUrl: string;
-  onCopyEmail: (email: string) => void;
+  lang?: "EN" | "ES";
+  onCopyEmail: (email: string) => Promise<boolean> | void;
 }
 
 /* Official Google "G" envelope, four-color Gmail mark. */
@@ -46,6 +102,7 @@ export default function RotatingContact({
   discordUser,
   instagramUrl,
   linkedinUrl,
+  lang = "EN",
   onCopyEmail,
 }: RotatingContactProps) {
   const contacts: ContactItem[] = [
@@ -58,17 +115,24 @@ export default function RotatingContact({
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<"idle" | "out">("idle");
   const [turns, setTurns] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const reducedMotion = useReducedMotion() ?? false;
   const timerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
 
   useEffect(
     () => () => {
       if (timerRef.current) window.clearTimeout(timerRef.current);
+      if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
     },
     [],
   );
 
   const rotate = () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = null;
+    setCopied(false);
     setPhase("out");
     // One full turn per click, always forward — never rewinds or accumulates
     // a half-spin. The rotation lives on the SVG via inline style.
@@ -78,6 +142,21 @@ export default function RotatingContact({
       setIndex((i) => (i + 1) % contacts.length);
       setPhase("idle");
     }, 150);
+  };
+
+  const handleCopyEmail = async () => {
+    try {
+      const result = await onCopyEmail(email);
+      if (result === false) return;
+    } catch {
+      return;
+    }
+    if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
+    setCopied(true);
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copiedTimerRef.current = null;
+    }, 1800);
   };
 
   const current = contacts[index];
@@ -90,7 +169,6 @@ export default function RotatingContact({
         onClick={rotate}
         title="Change contact"
         aria-label="Change contact"
-        data-cuelume-hover="tick"
         data-cuelume-press=""
       >
         <ArrowsClockwiseIcon
@@ -106,7 +184,6 @@ export default function RotatingContact({
           href={current.href}
           target="_blank"
           rel="noopener noreferrer"
-          data-cuelume-hover="tick"
           aria-label={current.label}
         >
           {current.icon}
@@ -117,13 +194,35 @@ export default function RotatingContact({
           key={current.id}
           type="button"
           className={`contact-value contact-reveal contact-value--${current.brand}${phase === "out" ? " is-out" : ""}`}
-          onClick={() => onCopyEmail(email)}
-          data-cuelume-hover="tick"
+          onClick={handleCopyEmail}
           data-cuelume-press=""
           title={email}
         >
           {current.icon}
           <span className="underline underline-offset-4">{current.label}</span>
+          <CopyCheckIcon copied={copied} />
+          <span className="sr-only" aria-live="polite">
+            {copied ? (lang === "ES" ? "Copiado" : "Copied") : ""}
+          </span>
+          <AnimatePresence initial={false}>
+            {copied ? (
+              <motion.span
+                key="copied-label"
+                aria-hidden="true"
+                initial={reducedMotion ? false : { opacity: 0, x: -4 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { duration: 0.15, ease: [0.23, 1, 0.32, 1] }
+                }
+                className="font-hero-sans text-[11px] text-[#34d399]"
+              >
+                {lang === "ES" ? "Copiado" : "Copied"}
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
         </button>
       )}
     </>

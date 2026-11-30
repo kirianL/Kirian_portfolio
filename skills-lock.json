@@ -56,6 +56,13 @@
       "sourceType": "github",
       "skillPath": "skills/sprite-stacking/SKILL.md",
       "computedHash": "d9e01473c92c69b54c3f5c1bb8019d06534570b630dfa45aabffd32fbe4f1651"
+    },
+    "userinterface-wiki": {
+      "source": "raphaelsalaja/userinterface-wiki",
+      "commit": "256a954080c8bcf1b1ceb1e2a4079d1f24cf593a",
+      "sourceType": "github",
+      "skillPath": "skills/SKILL.md",
+      "computedHash": "b0101af16d186e0775415bf1d95800f3622630c090ba11d383dc9fdb4be06695"
     }
   }
 }

@@ -12,6 +12,8 @@ import {
   isPendingSharedCard,
 } from "@/lib/viewTransition";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
+import { getWorkSections } from "@/data/workSections";
+import { useTrajectoryPrefetch } from "@/lib/prefetch";
 import MetaBadges from "@/components/work/MetaBadges";
 
 // The track offset survives a client-side navigation, so a card that was
@@ -106,7 +108,7 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
 
   // Cards rise one after another as they enter the track's visible area; a
   // card dragged in from the right gets its own reveal then.
-  const ref = useRiseIn<HTMLElement>({
+  const riseRef = useRiseIn<HTMLElement>({
     start: "view",
     delay: 40 + index * 60,
     distance: 16,
@@ -119,9 +121,28 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
   // Same file the detail hero paints, decoded while the pointer is on its way.
   const coverSrc = showSpanishWork ? item.imageEs : item.imageEn;
 
+  const trajectory = useTrajectoryPrefetch<HTMLElement>(
+    () => {
+      warmImage(coverSrc, "high");
+      const firstSection = getWorkSections(item.id)[1];
+      if (firstSection) {
+        warmImage(
+          showSpanishWork ? firstSection.imageEs : firstSection.imageEn,
+          "low",
+        );
+      }
+    },
+    { enabled: true },
+  );
+
+  const mergedRef = React.useCallback((node: HTMLElement | null) => {
+    riseRef.current = node;
+    trajectory.ref(node);
+  }, [trajectory.ref]);
+
   const cardInner = (
     <>
-      <div className="rounded-[14px] p-2.5 sm:p-3 bg-white/[0.035] border border-white/[0.07] transition-[border-color,background-color] duration-200 group-hover:border-white/[0.15] group-hover:bg-white/[0.05]">
+      <div className="rounded-[18px] p-2 sm:p-2.5 bg-white/[0.035] border border-white/[0.07] transition-[border-color,background-color] duration-200 group-hover:border-white/[0.15] group-hover:bg-white/[0.05]">
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[10px] bg-[#141414] ring-1 ring-white/[0.06] work-thumb">
           <GridRevealImage
             src={coverSrc}
@@ -161,7 +182,7 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
           </h3>
           {item.soon && (
             <span className="font-hero-sans text-[12px] text-[#f5f5f55c] shrink-0">
-              · {isEs ? "pronto" : "soon"}
+              - {isEs ? "pronto" : "soon"}
             </span>
           )}
         </div>
@@ -177,22 +198,21 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
 
   return item.href ? (
     <a
-      ref={ref as React.Ref<HTMLAnchorElement>}
+      ref={mergedRef as React.Ref<HTMLAnchorElement>}
       data-work-card=""
       href={to}
       onClick={(e) => onOpen(e, to)}
       onPointerEnter={() => warmImage(coverSrc)}
-      onFocus={() => warmImage(coverSrc)}
-      onTouchStart={() => warmImage(coverSrc)}
+      onFocus={trajectory.onFocus}
+      onTouchStart={trajectory.onTouchStart}
       draggable={false}
-      data-cuelume-hover="tick"
-      className="group block w-[82vw] sm:w-[430px] lg:w-[460px] min-[2000px]:w-[540px] shrink-0 select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad] rounded-[14px]"
+      className="group block w-[82vw] sm:w-[430px] lg:w-[460px] min-[2000px]:w-[540px] shrink-0 select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad] rounded-[18px] active:scale-[0.99] transition-transform duration-150"
     >
       {cardInner}
     </a>
   ) : (
     <article
-      ref={ref}
+      ref={mergedRef as React.Ref<HTMLElement>}
       data-work-card=""
       className="group w-[82vw] sm:w-[430px] lg:w-[460px] min-[2000px]:w-[540px] shrink-0 select-none"
     >
@@ -224,11 +244,8 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
   const showSpanishWork = isEs;
 
   useEffect(() => {
-    WORK_ITEMS.forEach((item) => {
-      warmImage(
-        showSpanishWork ? item.imageEs : item.imageEn,
-        "high",
-      );
+    WORK_ITEMS.slice(0, 2).forEach((item) => {
+      warmImage(showSpanishWork ? item.imageEs : item.imageEn, "auto");
     });
   }, [showSpanishWork]);
 
@@ -395,7 +412,6 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
           href={isEs ? "/CVs/CV_KirianLuna_ES.pdf" : "/CVs/CV_KirianLuna_EN.pdf"}
           target="_blank"
           rel="noopener noreferrer"
-          data-cuelume-hover="tick"
           className="inline-flex items-center gap-1.5 font-hero-sans text-[13px] min-[2000px]:text-[14.5px] text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200 group"
         >
           <span>{isEs ? "Currículum" : "Resume"}</span>
@@ -466,8 +482,8 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
             onClick={() => scrollByCard(-1)}
             disabled={!canPrev}
             aria-label={isEs ? "Proyecto anterior" : "Previous project"}
-            data-cuelume-hover="tick"
-            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[#f5f5f59e] hover:text-[#f5f5f5] hover:bg-white/[0.06] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+            data-cuelume-press=""
+            className="relative inline-flex items-center justify-center w-6 h-6 rounded-md text-[#f5f5f59e] hover:text-[#f5f5f5] hover:bg-white/[0.06] disabled:opacity-30 disabled:pointer-events-none after:content-[''] after:absolute after:-inset-2 active:scale-[0.94] transition-[color,background-color,transform] duration-150 cursor-pointer"
           >
             <svg
               className="w-3.5 h-3.5"
@@ -487,8 +503,8 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
             onClick={() => scrollByCard(1)}
             disabled={!canNext}
             aria-label={isEs ? "Siguiente proyecto" : "Next project"}
-            data-cuelume-hover="tick"
-            className="inline-flex items-center justify-center w-6 h-6 rounded-md text-[#f5f5f59e] hover:text-[#f5f5f5] hover:bg-white/[0.06] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+            data-cuelume-press=""
+            className="relative inline-flex items-center justify-center w-6 h-6 rounded-md text-[#f5f5f59e] hover:text-[#f5f5f5] hover:bg-white/[0.06] disabled:opacity-30 disabled:pointer-events-none after:content-[''] after:absolute after:-inset-2 active:scale-[0.94] transition-[color,background-color,transform] duration-150 cursor-pointer"
           >
             <svg
               className="w-3.5 h-3.5"

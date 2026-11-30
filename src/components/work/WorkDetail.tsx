@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
-import { createPortal } from "react-dom";
+import { Cambio } from "cambio";
+import { motion, useReducedMotion } from "motion/react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { WORK_ITEMS } from "@/components/home/SelectedWorkCarousel";
 import MetaBadges from "@/components/work/MetaBadges";
@@ -12,6 +13,7 @@ import { navigateWithTransition } from "@/lib/viewTransition";
 import { warmImage } from "@/lib/warmImage";
 import { readWorkNavState, workOpenedFromWork } from "@/lib/workNav";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
+import "@/styles/cambio-lightbox.css";
 
 interface WorkDetailProps {
   lang: "en" | "es";
@@ -131,14 +133,32 @@ function WorkDetailView({ lang }: WorkDetailProps) {
 
   const [ready, setReady] = useState(false);
 
-  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [lightboxClosing, setLightboxClosing] = useState(false);
-  const [stepDir, setStepDir] = useState<-1 | 1>(1);
+  const prefersReduced = useReducedMotion() ?? false;
+  const cambioTransition = prefersReduced
+    ? { duration: 0.01 }
+    : { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.9 };
 
-  const lightboxRef = useRef<HTMLDivElement | null>(null);
-  const lightboxCloseRef = useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
+  const [openLightboxIndex, setOpenLightboxIndex] = useState<number | null>(
+    null,
+  );
+  const cambioOpenRef = useRef(false);
+  const justClosedCambioAtRef = useRef(0);
+  cambioOpenRef.current = openLightboxIndex !== null;
+
+  // Cambio is fully controlled: every Root reports which section it belongs to,
+  // so a second Root opening (arrow keys, HUD next) replaces the first cleanly.
+  const handleCambioOpenChange = useCallback(
+    (index: number, nextOpen: boolean) => {
+      if (nextOpen) {
+        setOpenLightboxIndex(index);
+        return;
+      }
+      justClosedCambioAtRef.current = performance.now();
+      setOpenLightboxIndex((curr) => (curr === index ? null : curr));
+    },
+    [],
+  );
 
   const metaRef = useRiseIn<HTMLDivElement>({
     start: "now",
@@ -184,18 +204,30 @@ function WorkDetailView({ lang }: WorkDetailProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // The lightbox owns Escape while it is open; its own listener runs first.
-      if (lightboxIndex !== null) return;
-      if (e.key === "Escape") goBack();
+      if (e.key !== "Escape") return;
+      // Cambio owns Escape while the modal is open: Base UI dismisses it on the
+      // document before this window listener runs, so the ref still reads open
+      // during the same press. The short grace window after a close absorbs the
+      // release of that press and stops the lightbox also acting as "go back".
+      if (
+        cambioOpenRef.current ||
+        e.defaultPrevented ||
+        performance.now() - justClosedCambioAtRef.current < 180
+      ) {
+        return;
+      }
+      goBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const isLightboxOpen = lightboxIndex !== null;
+  const isLightboxOpen = openLightboxIndex !== null;
 
   // Lock the page while zoomed without mutating <html> overflow, which causes
   // iOS Safari to re-measure the dynamic viewport and flash the safe areas.
+  // Cambio runs with modal="trap-focus" so Base UI never scroll-locks <html>
+  // itself; body overflow plus a Lenis stop covers every device.
   useEffect(() => {
     if (!isLightboxOpen) return;
     const body = document.body;
@@ -209,52 +241,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
     };
   }, [isLightboxOpen]);
 
-  // Focus goes to the close button on open and back to the screenshot on close.
-  useEffect(() => {
-    if (!isLightboxOpen) {
-      if (previousFocusRef.current) {
-        previousFocusRef.current.focus({ preventScroll: true });
-        previousFocusRef.current = null;
-      }
-      return;
-    }
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const id = requestAnimationFrame(() => lightboxCloseRef.current?.focus());
-    return () => cancelAnimationFrame(id);
-  }, [isLightboxOpen]);
-
-  const openLightbox = useCallback((index: number) => {
-    setStepDir(1);
-    setLightboxClosing(false);
-    setLightboxIndex(index);
-  }, []);
-
-  const closeLightbox = useCallback(() => {
-    const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      setLightboxIndex(null);
-      return;
-    }
-    setLightboxClosing(true);
-  }, []);
-
-  // The dialog fades out over 220ms; keeping it mounted for that beat is what
-  // makes closing read as a transition instead of a hard cut.
-  useEffect(() => {
-    if (!lightboxClosing) return;
-    const id = window.setTimeout(() => {
-      setLightboxIndex(null);
-      setLightboxClosing(false);
-    }, 220);
-    return () => window.clearTimeout(id);
-  }, [lightboxClosing]);
-
+  // HUD stepping. The modal is rendered one Root per section, so switching the
+  // open index hands the shared animation to the neighbouring capture.
   const stepLightbox = useCallback(
     (direction: -1 | 1) => {
-      setStepDir(direction);
-      setLightboxIndex((current) => {
+      setOpenLightboxIndex((current) => {
         if (current === null || sections.length === 0) return current;
         return (current + direction + sections.length) % sections.length;
       });
@@ -262,15 +253,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
     [sections.length],
   );
 
+  // Arrow stepping while zoomed mirrors the HUD buttons. Escape and focus stay
+  // with Cambio so the dialog keeps a single keyboard owner.
   useEffect(() => {
-    if (!isLightboxOpen) return;
+    if (openLightboxIndex === null || sections.length <= 1) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        closeLightbox();
-        return;
-      }
       if (e.key === "ArrowRight") {
         e.preventDefault();
         stepLightbox(1);
@@ -279,30 +266,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         stepLightbox(-1);
-        return;
-      }
-      if (e.key !== "Tab") return;
-      // Hidden previews stay in the DOM at every size, so the trap only counts
-      // buttons that actually paint and can receive focus.
-      const focusables = Array.from(
-        lightboxRef.current?.querySelectorAll<HTMLElement>(
-          'button:not([tabindex="-1"])',
-        ) ?? [],
-      ).filter((el) => el.getClientRects().length > 0);
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
       }
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [isLightboxOpen, closeLightbox, stepLightbox]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openLightboxIndex, sections.length, stepLightbox]);
 
   if (!item) {
     return (
@@ -337,26 +305,6 @@ function WorkDetailView({ lang }: WorkDetailProps) {
   // Same file as the next detail hero: warming it on intent means the incoming
   // page can be captured sharp instead of waiting for a decode mid-flight.
   const nextSrc = isEs ? nextItem.imageEs : nextItem.imageEn;
-
-  const lightboxSection =
-    lightboxIndex !== null ? sections[lightboxIndex] : undefined;
-  const lightboxVideo = isEs
-    ? lightboxSection?.videoEs
-    : lightboxSection?.videoEn;
-  // Neighbours for the side previews: previous only when there is one, next
-  // wrapping to the first section, exactly like the arrow keys do.
-  const lightboxPrev =
-    lightboxIndex !== null && lightboxIndex > 0
-      ? sections[lightboxIndex - 1]
-      : undefined;
-  const lightboxNext =
-    lightboxIndex !== null && sections.length > 1
-      ? sections[(lightboxIndex + 1) % sections.length]
-      : undefined;
-  const lightboxNextIndex =
-    lightboxIndex !== null && sections.length > 0
-      ? (lightboxIndex + 1) % sections.length
-      : 0;
 
   // With a View Transition the browser itself flies the carousel thumbnail
   // into this hero, so the CSS "settle" entrance would double-animate it.
@@ -411,7 +359,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
         <button
           onClick={goBack}
           className="inline-flex items-center gap-1.5 font-hero-sans text-[13px] text-[#f5f5f59e] hover:text-[#f5f5f5] transition-[color,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:opacity-60 active:scale-[0.97] cursor-pointer"
-          data-cuelume-hover="tick"
+          data-cuelume-press="page"
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M19 12H5m7 7-7-7 7-7" />
@@ -476,7 +424,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
             href={item.href}
             target="_blank"
             rel="noopener noreferrer"
-            data-cuelume-hover="tick"
+            data-cuelume-press="page"
             className="mt-8 inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[10px] bg-[#ebebeb] text-[#0a0a0a] font-hero-sans text-[14px] font-medium leading-none tracking-[-0.005em] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white active:scale-[0.97] select-none"
           >
             <span>{isEs ? "Ver sitio en vivo" : "View live site"}</span>
@@ -503,6 +451,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
               const shotSrc = isEs ? section.imageEs : section.imageEn;
               const shotHeight = isEs ? section.heightEs : section.heightEn;
               const shotVideo = isEs ? section.videoEs : section.videoEn;
+              const ratio = section.width / shotHeight;
+              const prevIndex = (index - 1 + sections.length) % sections.length;
+              const nextIndex = (index + 1) % sections.length;
+              const prevSection = sections[prevIndex];
+              const nextSection = sections[nextIndex];
 
               return (
                 <article
@@ -527,40 +480,200 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                     {sectionTitle}
                   </h2>
 
-                  {/* Same GridRevealImage the carousel uses: the box keeps the
-                      capture's exact ratio, so the reveal resolves into the
-                      screenshot with no layout shift, and the file is painted
-                      on the canvas rather than in a plain <img>. */}
-                  <button
-                    type="button"
-                    onClick={() => openLightbox(index)}
-                    aria-label={`${sectionTitle}: ${isEs ? "ampliar captura" : "open larger"}`}
-                    className="group relative mt-5 block w-full cursor-zoom-in overflow-hidden rounded-[10px] bg-[#141414] text-left ring-1 ring-white/[0.06] transition-[box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:ring-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                  {/* Cambio keeps the capture as the trigger and morphs it into
+                      the full-res popup. modal="trap-focus" keeps Base UI from
+                      scroll-locking <html> (the iOS Safari fix above), and the
+                      HUD carries data-base-ui-portal so its controls are not
+                      marked inert while the popup is open. */}
+                  <Cambio.Root
+                    open={openLightboxIndex === index}
+                    onOpenChange={(nextOpen) =>
+                      handleCambioOpenChange(index, nextOpen)
+                    }
+                    modal="trap-focus"
+                    dismissible={{ threshold: 100, velocity: 500 }}
+                    motion="smooth"
                   >
-                    {shotVideo ? (
-                      <video
-                        src={shotVideo}
-                        poster={shotSrc}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        preload="auto"
-                        aria-label={`${sectionTitle}, ${title}`}
-                        className="block w-full rounded-[10px] object-cover"
-                        style={{ aspectRatio: section.width / shotHeight }}
-                      />
-                    ) : (
-                      <GridRevealImage
-                        src={shotSrc}
-                        alt={`${sectionTitle}, ${title}`}
-                        aspect={section.width / shotHeight}
-                        className="rounded-[10px]"
-                        fetchPriority={index === 0 ? "high" : "auto"}
-                        dominantColor={workImageColor(shotSrc)}
-                      />
-                    )}
-                  </button>
+                    <Cambio.Trigger
+                      type="button"
+                      transition={cambioTransition}
+                      style={{ aspectRatio: `${section.width} / ${shotHeight}` }}
+                      aria-label={`${sectionTitle}: ${isEs ? "ampliar captura" : "open larger"}`}
+                      className="cambio-work-trigger group relative mt-5 block w-full cursor-zoom-in overflow-hidden rounded-[10px] bg-[#141414] text-left ring-1 ring-white/[0.06] transition-[box-shadow] duration-200 hover:ring-white/[0.16] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                    >
+                      <div className="pointer-events-none h-full w-full">
+                        {shotVideo ? (
+                          <video
+                            src={shotVideo}
+                            poster={shotSrc}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            preload="auto"
+                            aria-label={`${sectionTitle}, ${title}`}
+                            className="block w-full rounded-[10px] object-cover"
+                            style={{ aspectRatio: section.width / shotHeight }}
+                          />
+                        ) : (
+                          <GridRevealImage
+                            src={shotSrc}
+                            alt={`${sectionTitle}, ${title}`}
+                            aspect={section.width / shotHeight}
+                            className="rounded-[10px]"
+                            fetchPriority={index === 0 ? "high" : "auto"}
+                            dominantColor={workImageColor(shotSrc)}
+                          />
+                        )}
+                      </div>
+                    </Cambio.Trigger>
+
+                    <Cambio.Portal>
+                      <Cambio.Backdrop className="cambio-work-backdrop fixed inset-0 z-[90] h-dvh w-full bg-[#0a0a0a]/78 backdrop-blur-[6px]" />
+
+                      <motion.div
+                        data-base-ui-portal=""
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{
+                          duration: 0.16,
+                          ease: [0.23, 1, 0.32, 1],
+                        }}
+                        className="cambio-work-hud pointer-events-none fixed inset-0 z-[1002] flex flex-col justify-between pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pl-[calc(1.25rem+env(safe-area-inset-left))] pr-[calc(1.25rem+env(safe-area-inset-right))] sm:px-8 sm:py-6"
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="font-hero-sans text-[11px] tabular-nums tracking-[0.08em] text-[#d1c5ad]">
+                              {String(index + 1).padStart(2, "0")}
+                              <span className="mx-1.5 text-[#f5f5f540]">/</span>
+                              <span className="text-[#f5f5f55c]">
+                                {String(sections.length).padStart(2, "0")}
+                              </span>
+                            </p>
+                            <p className="mt-1 truncate font-hero-sans text-[12.5px] leading-[17px] text-[#f5f5f5b0]">
+                              {sectionLabel}
+                            </p>
+                          </div>
+
+                          <Cambio.Close
+                            type="button"
+                            aria-label={
+                              isEs ? "Cerrar captura" : "Close screenshot"
+                            }
+                            className="pointer-events-auto relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[#f5f5f5a6] ring-1 ring-white/[0.1] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] after:content-[''] after:absolute after:-inset-2 hover:bg-white/[0.07] hover:text-[#f5f5f5] active:scale-[0.94] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad]"
+                          >
+                            <svg
+                              className="h-3.5 w-3.5"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.9"
+                              strokeLinecap="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M6 6l12 12M18 6 6 18" />
+                            </svg>
+                          </Cambio.Close>
+                        </div>
+
+                        {sections.length > 1 && (
+                          <div className="flex items-end justify-between gap-4">
+                            <button
+                              type="button"
+                              onClick={() => stepLightbox(-1)}
+                              aria-label={`${isEs ? "Ver sección" : "View section"} ${String(prevIndex + 1).padStart(2, "0")}: ${isEs ? prevSection.labelEs : prevSection.labelEn}`}
+                              className="pointer-events-auto inline-flex min-h-9 items-center gap-1.5 font-hero-sans text-[12px] text-[#f5f5f59e] transition-colors duration-150 hover:text-[#f5f5f5] active:scale-[0.96] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                            >
+                              <svg
+                                className="h-3.5 w-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="m15 18-6-6 6-6" />
+                              </svg>
+                              {isEs ? "Anterior" : "Previous"}
+                            </button>
+
+                            <p className="hidden font-hero-sans text-[11px] tracking-[0.02em] text-[#f5f5f54d] sm:block">
+                              {isEs
+                                ? "Arrastra o pulsa Esc para cerrar"
+                                : "Drag or press Esc to close"}
+                            </p>
+
+                            <button
+                              type="button"
+                              onClick={() => stepLightbox(1)}
+                              aria-label={`${isEs ? "Ver sección" : "View section"} ${String(nextIndex + 1).padStart(2, "0")}: ${isEs ? nextSection.labelEs : nextSection.labelEn}`}
+                              className="pointer-events-auto inline-flex min-h-9 items-center gap-1.5 font-hero-sans text-[12px] text-[#f5f5f59e] transition-colors duration-150 hover:text-[#f5f5f5] active:scale-[0.96] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                            >
+                              {isEs ? "Siguiente" : "Next"}
+                              <svg
+                                className="h-3.5 w-3.5"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="m9 18 6-6-6-6" />
+                              </svg>
+                            </button>
+                          </div>
+                        )}
+                      </motion.div>
+
+                      <Cambio.Popup
+                        transition={cambioTransition}
+                        className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#111111] ring-1 ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] outline-none"
+                        style={{
+                          width: `min(92vw, 1120px, calc(72dvh * ${ratio}))`,
+                          aspectRatio: `${section.width} / ${shotHeight}`,
+                        }}
+                      >
+                        <Cambio.Title className="sr-only">
+                          {sectionTitle}
+                        </Cambio.Title>
+                        <Cambio.Description className="sr-only">
+                          {why}
+                        </Cambio.Description>
+                        {shotVideo ? (
+                          <video
+                            src={shotVideo}
+                            poster={shotSrc}
+                            width={section.width}
+                            height={shotHeight}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            preload="auto"
+                            aria-label={`${sectionTitle}, ${title}`}
+                            draggable={false}
+                            className="block h-full w-full object-contain select-none"
+                          />
+                        ) : (
+                          <img
+                            src={shotSrc}
+                            alt={`${sectionTitle}, ${title}`}
+                            width={section.width}
+                            height={shotHeight}
+                            fetchPriority="high"
+                            decoding="sync"
+                            draggable={false}
+                            className="block h-full w-full object-contain select-none"
+                          />
+                        )}
+                      </Cambio.Popup>
+                    </Cambio.Portal>
+                  </Cambio.Root>
 
                   <p className="mt-6 max-w-[54ch] text-pretty font-hero-sans text-[14px] leading-[1.62] text-[#f5f5f5b0]">
                     {why}
@@ -576,13 +689,14 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                     }
                     aria-expanded={isNoteOpen}
                     aria-controls={noteId}
-                    className="group/note mt-5 inline-flex items-center gap-2 py-2 text-left cursor-pointer text-[#f5f5f59e] transition-colors duration-200 hover:text-[#eadfca] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                    data-cuelume-press=""
+                    className="group/note relative mt-5 inline-flex items-center gap-2 py-2 text-left cursor-pointer text-[#f5f5f59e] transition-[color,transform] duration-200 hover:text-[#eadfca] active:scale-[0.97] after:content-[''] after:absolute after:-inset-x-2 after:-inset-y-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
                   >
                     <span className="font-hero-sans text-[12px] font-medium tracking-[0.01em]">
                       {isEs ? "Nota" : "Note"}
                     </span>
                     <svg
-                      className={`h-3 w-3 text-[#d1c5ada6] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/note:text-[#eadfca] ${
+                      className={`h-3 w-3 text-[#d1c5ada6] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/note:text-[#eadfca] ${
                         isNoteOpen ? "rotate-45" : ""
                       }`}
                       viewBox="0 0 24 24"
@@ -632,7 +746,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
           onPointerEnter={() => warmImage(nextSrc)}
           onFocus={() => warmImage(nextSrc)}
           onTouchStart={() => warmImage(nextSrc)}
-          data-cuelume-hover="tick"
+          data-cuelume-press="page"
           className="group mt-4 flex items-start justify-between gap-6 rounded-[2px] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:opacity-75 active:scale-[0.995] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
         >
           <span className="min-w-0">
@@ -661,7 +775,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
           <button
             type="button"
             onClick={handleBackToSelectedWork}
-            data-cuelume-hover="tick"
+            data-cuelume-press="page"
             className="inline-flex items-center gap-1.5 font-hero-sans text-[12px] text-[#f5f5f594] hover:text-[#f5f5f5] transition-[color,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:opacity-60 active:scale-[0.97] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
           >
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -675,251 +789,6 @@ function WorkDetailView({ lang }: WorkDetailProps) {
         </div>
       </footer>
 
-      {lightboxSection &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            ref={lightboxRef}
-            id="work-lightbox"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${isEs ? "Captura" : "Screenshot"}: ${
-              isEs ? lightboxSection.titleEs : lightboxSection.titleEn
-            }`}
-            data-state={lightboxClosing ? "closing" : "open"}
-            className="work-lightbox fixed inset-0 z-[100] h-dvh w-full overflow-hidden overscroll-none bg-[#0a0a0a]/92 backdrop-blur-md"
-          >
-            <button
-              type="button"
-              aria-label={isEs ? "Cerrar" : "Close"}
-              onClick={closeLightbox}
-              className="absolute inset-0 z-0 cursor-zoom-out touch-none"
-              tabIndex={-1}
-            />
-
-            {/* No panel, no frame: the capture floats on the backdrop and only
-                the metadata, close control and neighbouring previews sit around
-                it. Every edge of this stage is a gutter the image can use. */}
-            <div className="work-lightbox__stage relative z-10 flex h-full w-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-              <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-6">
-                <div className="min-w-0">
-                  <p className="font-hero-sans text-[11px] tabular-nums tracking-[0.08em] text-[#d1c5ad]">
-                    {String((lightboxIndex ?? 0) + 1).padStart(2, "0")}
-                    <span className="mx-1.5 text-[#f5f5f540]">/</span>
-                    <span className="text-[#f5f5f55c]">
-                      {String(sections.length).padStart(2, "0")}
-                    </span>
-                  </p>
-                  <p className="mt-1 truncate font-hero-sans text-[12.5px] leading-[17px] text-[#f5f5f5b0]">
-                    {isEs ? lightboxSection.labelEs : lightboxSection.labelEn}
-                  </p>
-                </div>
-
-                <button
-                  ref={lightboxCloseRef}
-                  type="button"
-                  onClick={closeLightbox}
-                  aria-label={isEs ? "Cerrar captura" : "Close screenshot"}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[#f5f5f5a6] ring-1 ring-white/[0.1] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.07] hover:text-[#f5f5f5] active:scale-[0.94] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad]"
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-                    <path d="M6 6l12 12M18 6 6 18" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-4 py-4 sm:gap-7 sm:px-8">
-                {/* The first section has no neighbour on the left; the empty
-                    gutter keeps the capture the same size and centred, so
-                    stepping never resizes it. */}
-                {!lightboxPrev && (
-                  <div
-                    aria-hidden="true"
-                    className="hidden w-[13vw] max-w-[168px] shrink-0 md:block"
-                  />
-                )}
-
-                {lightboxPrev && (
-                  <button
-                    key={`prev-${lightboxPrev.id}`}
-                    type="button"
-                    onClick={() => stepLightbox(-1)}
-                    aria-label={`${isEs ? "Ver sección" : "View section"} ${String(
-                      lightboxIndex ?? 0,
-                    ).padStart(2, "0")}: ${
-                      isEs ? lightboxPrev.labelEs : lightboxPrev.labelEn
-                    }`}
-                    className="work-lightbox__peek group hidden w-[13vw] max-w-[168px] shrink-0 flex-col items-start gap-2.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad] md:flex"
-                  >
-                    <span className="block w-full overflow-hidden rounded-[8px] ring-1 ring-white/[0.07]">
-                      <img
-                        src={isEs ? lightboxPrev.imageEs : lightboxPrev.imageEn}
-                        alt=""
-                        width={lightboxPrev.width}
-                        height={
-                          isEs ? lightboxPrev.heightEs : lightboxPrev.heightEn
-                        }
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className="block aspect-[16/10] w-full object-cover object-top opacity-40 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-85 select-none"
-                      />
-                    </span>
-                    <span className="flex w-full items-center gap-1.5 font-hero-sans text-[10.5px] leading-[14px] text-[#f5f5f55c] transition-colors duration-200 group-hover:text-[#f5f5f5a6]">
-                      <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="m15 18-6-6 6-6" />
-                      </svg>
-                      <span className="tabular-nums text-[#d1c5adb3]">
-                        {String(lightboxIndex ?? 0).padStart(2, "0")}
-                      </span>
-                      <span className="truncate">
-                        {isEs ? lightboxPrev.labelEs : lightboxPrev.labelEn}
-                      </span>
-                    </span>
-                  </button>
-                )}
-
-                <div className="flex min-w-0 flex-1 items-center justify-center">
-                  {lightboxVideo ? (
-                    <video
-                      key={lightboxSection.id}
-                      src={lightboxVideo}
-                      poster={isEs ? lightboxSection.imageEs : lightboxSection.imageEn}
-                      aria-label={`${isEs ? lightboxSection.titleEs : lightboxSection.titleEn}, ${title}`}
-                      width={lightboxSection.width}
-                      height={isEs ? lightboxSection.heightEs : lightboxSection.heightEn}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      preload="auto"
-                      data-dir={stepDir === 1 ? "next" : "prev"}
-                      className="work-lightbox__image block max-h-[58dvh] max-w-full rounded-[10px] bg-[#111111] object-contain ring-1 ring-white/[0.08] select-none sm:max-h-[74dvh]"
-                    />
-                  ) : (
-                    <img
-                      key={lightboxSection.id}
-                      src={isEs ? lightboxSection.imageEs : lightboxSection.imageEn}
-                      alt={`${isEs ? lightboxSection.titleEs : lightboxSection.titleEn}, ${title}`}
-                      width={lightboxSection.width}
-                      height={isEs ? lightboxSection.heightEs : lightboxSection.heightEn}
-                      fetchPriority="high"
-                      decoding="sync"
-                      data-dir={stepDir === 1 ? "next" : "prev"}
-                      draggable={false}
-                      className="work-lightbox__image block max-h-[58dvh] max-w-full rounded-[10px] bg-[#111111] object-contain ring-1 ring-white/[0.08] select-none sm:max-h-[74dvh]"
-                    />
-                  )}
-                </div>
-
-                {lightboxNext && (
-                  <button
-                    key={`next-${lightboxNext.id}`}
-                    type="button"
-                    onClick={() => stepLightbox(1)}
-                    aria-label={`${isEs ? "Ver sección" : "View section"} ${String(
-                      lightboxNextIndex + 1,
-                    ).padStart(2, "0")}: ${
-                      isEs ? lightboxNext.labelEs : lightboxNext.labelEn
-                    }`}
-                    className="work-lightbox__peek group hidden w-[13vw] max-w-[168px] shrink-0 flex-col items-end gap-2.5 text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad] md:flex"
-                  >
-                    <span className="block w-full overflow-hidden rounded-[8px] ring-1 ring-white/[0.07]">
-                      <img
-                        src={isEs ? lightboxNext.imageEs : lightboxNext.imageEn}
-                        alt=""
-                        width={lightboxNext.width}
-                        height={
-                          isEs ? lightboxNext.heightEs : lightboxNext.heightEn
-                        }
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className="block aspect-[16/10] w-full object-cover object-top opacity-40 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-85 select-none"
-                      />
-                    </span>
-                    <span className="flex w-full items-center justify-end gap-1.5 font-hero-sans text-[10.5px] leading-[14px] text-[#f5f5f55c] transition-colors duration-200 group-hover:text-[#f5f5f5a6]">
-                      <span className="truncate">
-                        {isEs ? lightboxNext.labelEs : lightboxNext.labelEn}
-                      </span>
-                      <span className="tabular-nums text-[#d1c5adb3]">
-                        {String(lightboxNextIndex + 1).padStart(2, "0")}
-                      </span>
-                      <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="m9 18 6-6-6-6" />
-                      </svg>
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              {/* Phones keep the sides clear: stepping lives in one quiet bar. */}
-              <div className="flex shrink-0 items-center gap-3 px-5 pb-6 pt-3 md:hidden">
-                {lightboxPrev && (
-                  <button
-                    type="button"
-                    onClick={() => stepLightbox(-1)}
-                    aria-label={`${isEs ? "Ver sección" : "View section"} ${String(
-                      lightboxIndex ?? 0,
-                    ).padStart(2, "0")}: ${
-                      isEs ? lightboxPrev.labelEs : lightboxPrev.labelEn
-                    }`}
-                    className="inline-flex items-center gap-1.5 font-hero-sans text-[11.5px] text-[#f5f5f59e] transition-colors duration-200 hover:text-[#f5f5f5] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
-                  >
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="m15 18-6-6 6-6" />
-                    </svg>
-                    <span className="tabular-nums">
-                      {String(lightboxIndex ?? 0).padStart(2, "0")}
-                    </span>
-                  </button>
-                )}
-
-                {lightboxNext && (
-                  <button
-                    type="button"
-                    onClick={() => stepLightbox(1)}
-                    aria-label={`${isEs ? "Ver sección" : "View section"} ${String(
-                      lightboxNextIndex + 1,
-                    ).padStart(2, "0")}: ${
-                      isEs ? lightboxNext.labelEs : lightboxNext.labelEn
-                    }`}
-                    className="group ml-auto inline-flex items-center gap-2.5 rounded-[10px] bg-white/[0.05] py-1.5 pl-1.5 pr-3.5 ring-1 ring-white/[0.09] transition-[background-color,ring-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/[0.09] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad]"
-                  >
-                    <span className="block h-9 w-14 overflow-hidden rounded-[6px] ring-1 ring-white/[0.08]">
-                      <img
-                        src={isEs ? lightboxNext.imageEs : lightboxNext.imageEn}
-                        alt=""
-                        width={lightboxNext.width}
-                        height={
-                          isEs ? lightboxNext.heightEs : lightboxNext.heightEn
-                        }
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className="block h-full w-full object-cover object-top opacity-80 transition-opacity duration-200 group-hover:opacity-100 select-none"
-                      />
-                    </span>
-                    <span className="flex min-w-0 flex-col items-start leading-tight">
-                      <span className="font-hero-sans text-[9.5px] tabular-nums tracking-[0.06em] text-[#f5f5f55c]">
-                        {String(lightboxNextIndex + 1).padStart(2, "0")}
-                        <span className="mx-1 text-[#f5f5f540]">/</span>
-                        {String(sections.length).padStart(2, "0")}
-                      </span>
-                      <span className="mt-0.5 max-w-[38vw] truncate font-hero-sans text-[11.5px] text-[#f5f5f5c4]">
-                        {isEs ? lightboxNext.labelEs : lightboxNext.labelEn}
-                      </span>
-                    </span>
-                    <svg className="h-3.5 w-3.5 shrink-0 text-[#f5f5f57a] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="m9 18 6-6-6-6" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
     </main>
   );
 }

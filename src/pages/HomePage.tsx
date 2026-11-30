@@ -29,14 +29,39 @@ export default function HomePage({ lang }: HomePageProps) {
     schema: professionalServiceSchema,
   });
 
-  const handleCopyEmail = (email: string) => {
-    if (!email || !navigator.clipboard?.writeText) return;
-    navigator.clipboard
-      .writeText(email)
-      .then(() => {
-        playSound("success");
-      })
-      .catch(() => {});
+  const handleCopyEmail = async (email: string): Promise<boolean> => {
+    if (!email) return false;
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(email);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (!copied) {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = email;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.top = "-9999px";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        textarea.setSelectionRange(0, email.length);
+        copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) playSound("success");
+    return copied;
   };
 
   return (

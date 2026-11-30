@@ -11,6 +11,11 @@ interface GridRevealImageProps {
   style?: React.CSSProperties;
   fetchPriority?: "high" | "low" | "auto";
   /**
+   * Minimum device pixel ratio multiplier for the canvas backing store.
+   * Useful for small tilted thumbnails so downscaled images stay sharp on 1x screens.
+   */
+  minDpr?: number;
+  /**
    * This canvas is the destination of a shared-element flight: its setup runs in
    * the same commit instead of waiting for the flight to end, so the captured
    * page already holds the photo.
@@ -420,9 +425,12 @@ function drawScene(s: Scene) {
     width,
     height,
   );
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.globalAlpha = photo;
   ctx.drawImage(s.image, fit.dx, fit.dy, fit.dw, fit.dh);
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function readAverages(
@@ -466,6 +474,7 @@ export default function GridRevealImage({
   estimatedDuration = 6000,
   style,
   fetchPriority = "high",
+  minDpr = 1,
   prime = false,
   dominantColor,
 }: GridRevealImageProps) {
@@ -489,15 +498,17 @@ export default function GridRevealImage({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, minDpr), 2);
     const rect = frame.getBoundingClientRect();
     const width = Math.max(1, Math.round(rect.width * dpr));
     const height = Math.max(1, Math.round(rect.height * dpr));
     canvas.width = width;
     canvas.height = height;
     const fit = coverRect(image.naturalWidth, image.naturalHeight, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, fit.dx, fit.dy, fit.dw, fit.dh);
-  }, [src]);
+  }, [src, minDpr]);
 
   useEffect(() => {
     let cleanup: (() => void) | undefined;
@@ -537,7 +548,7 @@ export default function GridRevealImage({
       if (cached?.naturalWidth) {
         const image = cached;
         const paint = () => {
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const dpr = Math.min(Math.max(window.devicePixelRatio || 1, minDpr), 2);
           const rect = frame.getBoundingClientRect();
           const width = Math.max(1, Math.round(rect.width * dpr));
           const height = Math.max(1, Math.round(rect.height * dpr));
@@ -588,7 +599,7 @@ export default function GridRevealImage({
       };
 
       const resize = () => {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, minDpr), 2);
         const rect = frame.getBoundingClientRect();
         const w = Math.max(1, Math.round(rect.width * dpr));
         const h = Math.max(1, Math.round(rect.height * dpr));
@@ -785,7 +796,7 @@ export default function GridRevealImage({
     return () => {
       cleanup?.();
     };
-  }, [src, ratio, prime, dominantColor, fetchPriority]);
+  }, [src, ratio, prime, dominantColor, fetchPriority, minDpr]);
 
   return (
     <div

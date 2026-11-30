@@ -45,6 +45,8 @@ import US from "country-flag-icons/react/3x2/US";
 import UY from "country-flag-icons/react/3x2/UY";
 import VE from "country-flag-icons/react/3x2/VE";
 import PillButton from "@/components/ui/PillButton";
+import SoundToggle from "@/components/ui/SoundToggle";
+import HeroNavLinks from "@/components/hero/HeroNavLinks";
 import RotatingContact from "@/components/hero/RotatingContact";
 import RoleTicker from "@/components/hero/RoleTicker";
 import GitHubActivityNote from "@/components/hero/GitHubActivityNote";
@@ -52,6 +54,13 @@ import LifePhotosNote from "@/components/hero/LifePhotosNote";
 import ULatinaNote from "@/components/hero/ULatinaNote";
 import { getViewerTimeZone, getCountryCodeFromTimeZone } from "@/lib/viewer-locale";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
+import { playPencilStroke, stopPencilStroke } from "@/lib/sound";
+
+function getPencilStrokeDurationMs(mark?: string): number {
+  if (mark === "underline") return 230;
+  if (mark === "double") return 340;
+  return 660;
+}
 
 export interface CentralHeroProps {
   lang: "EN" | "ES";
@@ -89,7 +98,7 @@ export interface CentralHeroProps {
   ctaPrimaryHref: string;
   ctaSecondaryLabel: string;
   ctaSecondaryHref: string;
-  onCopyEmail: (email: string) => void;
+  onCopyEmail: (email: string) => Promise<boolean> | void;
 }
 
 type FlagSvgComponent = React.ComponentType<
@@ -551,7 +560,9 @@ export default function CentralHero({
   const topBarRef = useRiseIn<HTMLDivElement>({
     start: "now",
     distance: 8,
-    selector: "a",
+    duration: 560,
+    stagger: 35,
+    selector: "a, button",
     disabled: skipReveal,
   });
   const pronunciationRef = useRiseIn<HTMLSpanElement>({
@@ -615,6 +626,7 @@ export default function CentralHero({
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
   const ulatinaNoteRef = useRef<HTMLDivElement | null>(null);
+  const activeIdRef = useRef<string | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
   const moveRafRef = useRef(0);
 
@@ -718,6 +730,8 @@ export default function CentralHero({
 
   useEffect(() => {
     return () => {
+      activeIdRef.current = null;
+      stopPencilStroke();
       if (leaveTimerRef.current) {
         window.clearTimeout(leaveTimerRef.current);
       }
@@ -740,6 +754,14 @@ export default function CentralHero({
       if (leaveTimerRef.current) {
         window.clearTimeout(leaveTimerRef.current);
         leaveTimerRef.current = null;
+      }
+      const alreadyActive = activeIdRef.current === id;
+      activeIdRef.current = id;
+      if (!alreadyActive) {
+        playPencilStroke({
+          durationMs: getPencilStrokeDurationMs(wordEl.dataset.mark),
+          delayMs: 150,
+        });
       }
       if (id === "costa-rica") {
         setCrTimeInfo(getCostaRicaTimeInfo(lang));
@@ -774,6 +796,10 @@ export default function CentralHero({
   }, []);
 
   const onDeactivate = useCallback((id: string) => {
+    if (activeIdRef.current === id) {
+      activeIdRef.current = null;
+      stopPencilStroke();
+    }
     setActiveId((prev) => {
       if (prev !== id) return prev;
       setLeavingId(id);
@@ -805,47 +831,50 @@ export default function CentralHero({
     >
       <div className="bio-dimmer" aria-hidden="true" />
 
-      {/* Minimalist top bar (clean left, social right) */}
-      <div ref={topBarRef} className="flex items-center justify-end mb-8 sm:mb-10">
-        <a
-          href={socialUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-mark="circle"
-          data-cuelume-hover="tick"
-          onPointerEnter={(e) => {
-            if (e.pointerType === "touch") return;
-            e.currentTarget.classList.remove("touch-managed");
-            onActivate("twitter", e.currentTarget, e.clientX, e.clientY);
-          }}
-          onPointerMove={(e) => {
-            if (e.pointerType !== "touch") {
-              onMove(e.currentTarget, e.clientX, e.clientY);
-            }
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType !== "touch") {
-              onDeactivate("twitter");
-            }
-          }}
-          onFocus={(e) => {
-            if (e.currentTarget.matches(":focus-visible")) {
-              onActivate("twitter", e.currentTarget);
-            }
-          }}
-          onBlur={() => onDeactivate("twitter")}
-          className={getPencilWordClasses(
-            "twitter",
-            handlers,
-            "font-hero-sans text-[14px] text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200",
-          )}
-        >
-          {socialLabel}
-          <CircleMarkSvg />
-          <span className="bio-hand-note whitespace-pre-line" aria-hidden="true">
-            {twitterNote}
-          </span>
-        </a>
+      {/* Minimalist top bar (inline editorial nav left, social + sound right) */}
+      <div ref={topBarRef} className="flex items-center justify-between gap-3 sm:gap-4 mb-8 sm:mb-10">
+        <HeroNavLinks lang={lang} active="home" />
+        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+          <a
+            href={socialUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-mark="circle"
+            onPointerEnter={(e) => {
+              if (e.pointerType === "touch") return;
+              e.currentTarget.classList.remove("touch-managed");
+              onActivate("twitter", e.currentTarget, e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (e.pointerType !== "touch") {
+                onMove(e.currentTarget, e.clientX, e.clientY);
+              }
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType !== "touch") {
+                onDeactivate("twitter");
+              }
+            }}
+            onFocus={(e) => {
+              if (e.currentTarget.matches(":focus-visible")) {
+                onActivate("twitter", e.currentTarget);
+              }
+            }}
+            onBlur={() => onDeactivate("twitter")}
+            className={getPencilWordClasses(
+              "twitter",
+              handlers,
+              "font-hero-sans text-[13px] sm:text-[14px] leading-none text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200",
+            )}
+          >
+            {socialLabel}
+            <CircleMarkSvg />
+            <span className="bio-hand-note whitespace-pre-line" aria-hidden="true">
+              {twitterNote}
+            </span>
+          </a>
+          <SoundToggle lang={lang} variant="hero" />
+        </div>
       </div>
 
       {/* Identity Block (Instrument Serif + Pronunciation + Vertical Role Ticker) */}
@@ -877,7 +906,6 @@ export default function CentralHero({
           <span
             tabIndex={0}
             data-mark="circle"
-            data-cuelume-hover="tick"
             onPointerEnter={(e) => {
               if (e.pointerType === "touch") return;
               e.currentTarget.classList.remove("touch-managed");
@@ -921,7 +949,7 @@ export default function CentralHero({
               {crTimeInfo.dateLine && (
                 <span className="cr-date-line">{crTimeInfo.dateLine}</span>
               )}
-              <span>{crTimeInfo.timeLine}</span>
+              <span className="tabular-nums">{crTimeInfo.timeLine}</span>
               {crTimeInfo.offsetText && (
                 <span className="inline-flex items-center gap-1.5">
                   {crTimeInfo.countryCode && FLAG_COMPONENTS[crTimeInfo.countryCode] ? (
@@ -931,7 +959,7 @@ export default function CentralHero({
                       "aria-hidden": true,
                     })
                   ) : null}
-                  <span>{crTimeInfo.offsetText}</span>
+                  <span className="tabular-nums">{crTimeInfo.offsetText}</span>
                 </span>
               )}
               {gamingName && (
@@ -974,7 +1002,6 @@ export default function CentralHero({
             href={companyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            data-cuelume-hover="tick"
             className="text-[#00a2f4] hover:text-[#38bdf8] hover:underline underline-offset-4 transition-colors duration-200"
           >
             @{companyName}
@@ -1031,7 +1058,6 @@ export default function CentralHero({
                         tabIndex={0}
                         data-mark="circle"
                         data-traced-note="ulatina"
-                        data-cuelume-hover="tick"
                         onPointerEnter={(e) => {
                           if (e.pointerType === "touch") return;
                           e.currentTarget.classList.remove("touch-managed");
@@ -1086,7 +1112,6 @@ export default function CentralHero({
           <span
             tabIndex={0}
             data-mark="circle"
-            data-cuelume-hover="tick"
             onPointerEnter={(e) => {
               if (e.pointerType === "touch") return;
               e.currentTarget.classList.remove("touch-managed");
@@ -1144,7 +1169,6 @@ export default function CentralHero({
             target="_blank"
             rel="noopener noreferrer"
             data-mark="circle"
-            data-cuelume-hover="tick"
             onPointerEnter={(e) => {
               if (e.pointerType === "touch") return;
               e.currentTarget.classList.remove("touch-managed");
@@ -1193,6 +1217,7 @@ export default function CentralHero({
         <p ref={contactRef} className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <span>{reachOutPrefix}</span>
           <RotatingContact
+            lang={lang}
             email={email}
             discordUrl={discordUrl}
             discordUser={discordUser}

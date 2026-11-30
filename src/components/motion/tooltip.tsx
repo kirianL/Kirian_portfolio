@@ -6,7 +6,7 @@ import {
   motion,
   useReducedMotion,
   type Variants,
-} from "framer-motion";
+} from "motion/react";
 import {
   cloneElement,
   isValidElement,
@@ -40,12 +40,14 @@ export interface TooltipProps {
 // Gap between trigger and tooltip, in px.
 const GAP = 8;
 
-// Centering transform for the fixed-positioned anchor point, per side.
-const anchorTransform: Record<Side, string> = {
-  top: "translate(-50%, -100%)",
-  bottom: "translate(-50%, 0)",
-  left: "translate(-100%, -50%)",
-  right: "translate(0, -50%)",
+// Centering offset for the fixed-positioned anchor point, per side. Using the
+// independent `translate` property keeps it separate from the `transform`
+// Motion writes for scale and x/y while animating.
+const anchorTranslate: Record<Side, string> = {
+  top: "-50% -100%",
+  bottom: "-50% 0%",
+  left: "-100% -50%",
+  right: "0% -50%",
 };
 
 const transformOrigin: Record<Side, string> = {
@@ -95,7 +97,7 @@ function buildVariants(side: Side): Variants {
       filter: "blur(3px)",
       x: (o.x ?? 0) * 0.6,
       y: (o.y ?? 0) * 0.6,
-      transition: { duration: 0.12, ease: EASE_OUT as [number, number, number, number] },
+      transition: { duration: 0.12, ease: [0.4, 0, 1, 1] as [number, number, number, number] },
     },
   };
 }
@@ -103,7 +105,7 @@ function buildVariants(side: Side): Variants {
 const REDUCED_VARIANTS: Variants = {
   initial: { opacity: 0 },
   animate: { opacity: 1, transition: { duration: 0.14, ease: EASE_OUT as [number, number, number, number] } },
-  exit: { opacity: 0, transition: { duration: 0.1, ease: EASE_OUT as [number, number, number, number] } },
+  exit: { opacity: 0, transition: { duration: 0.1, ease: [0.4, 0, 1, 1] as [number, number, number, number] } },
 };
 
 // Once any tooltip has just closed, neighbouring tooltips open without the
@@ -212,31 +214,27 @@ export function Tooltip({
         ? createPortal(
             <AnimatePresence>
               {open && coords ? (
-                <span
-                  aria-hidden
-                  className="pointer-events-none fixed z-[9999]"
+                <motion.span
+                  key="tooltip"
+                  id={id}
+                  role="tooltip"
+                  variants={variants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className={cn(
+                    "pointer-events-none fixed z-[9999] block whitespace-nowrap rounded-lg border border-zinc-200/80 bg-white/95 px-3 py-1 text-[11px] font-mono tracking-tight text-zinc-900 shadow-md dark:border-zinc-800 dark:bg-zinc-900/95 dark:text-zinc-100 backdrop-blur-md",
+                    className,
+                  )}
                   style={{
                     top: coords.top,
                     left: coords.left,
-                    transform: anchorTransform[side],
+                    translate: anchorTranslate[side],
+                    transformOrigin: transformOrigin[side],
                   }}
                 >
-                  <motion.span
-                    id={id}
-                    role="tooltip"
-                    variants={variants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    style={{ transformOrigin: transformOrigin[side] }}
-                    className={cn(
-                      "block whitespace-nowrap rounded-lg border border-zinc-200/80 bg-white/95 px-3 py-1 text-[11px] font-mono tracking-tight text-zinc-900 shadow-md dark:border-zinc-800 dark:bg-zinc-900/95 dark:text-zinc-100 backdrop-blur-md",
-                      className,
-                    )}
-                  >
-                    {content}
-                  </motion.span>
-                </span>
+                  {content}
+                </motion.span>
               ) : null}
             </AnimatePresence>,
             document.body,

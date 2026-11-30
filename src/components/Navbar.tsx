@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import SoundToggle from "@/components/ui/SoundToggle";
 
 const navLabelsMap = {
   en: {
@@ -108,7 +109,6 @@ export default function Navbar() {
           <Link
             id="nav-brand-logo"
             to={homePath}
-            data-cuelume-hover="tick"
             data-cuelume-press="page"
             data-cuelume-release="release"
             className="flex items-center gap-2 group text-xs sm:text-sm font-semibold tracking-tight text-grayscale-12 hover:text-accent-9 transition-colors shrink-0"
@@ -129,7 +129,6 @@ export default function Navbar() {
               <Link
                 id="nav-link-projects"
                 to={`${localePrefix}/projects`}
-                data-cuelume-hover="tick"
                 data-cuelume-press="page"
                 data-cuelume-release="release"
                 className={`hover:text-grayscale-12 transition-colors ${
@@ -143,7 +142,6 @@ export default function Navbar() {
               <Link
                 id="nav-link-contact"
                 to={`${localePrefix}/contact`}
-                data-cuelume-hover="tick"
                 data-cuelume-press="page"
                 data-cuelume-release="release"
                 className={`hover:text-grayscale-12 transition-colors ${
@@ -159,7 +157,6 @@ export default function Navbar() {
                 href="https://sorinlabs.dev"
                 target="_blank"
                 rel="noopener noreferrer"
-                data-cuelume-hover="tick"
                 data-cuelume-press="scan"
                 className="hover:text-grayscale-12 transition-colors flex items-center gap-0.5 group/agency"
               >
@@ -192,9 +189,8 @@ export default function Navbar() {
                   isEs ? "Cambiar modo de color" : "Toggle color theme"
                 }
                 title={isEs ? "Cambiar modo de color" : "Toggle color theme"}
-                data-cuelume-hover="tick"
                 data-cuelume-toggle=""
-                className={`group flex items-center justify-center min-w-7 min-h-7 p-1.5 rounded-md text-grayscale-10 hover:text-grayscale-12 shrink-0 transition-[color,transform] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-9 focus-visible:ring-offset-2 active:scale-[0.96] ${
+                className={`group relative flex items-center justify-center min-w-7 min-h-7 p-1.5 rounded-md text-grayscale-10 hover:text-grayscale-12 shrink-0 transition-[color,transform] duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-9 focus-visible:ring-offset-2 active:scale-[0.96] after:content-[''] after:absolute after:-inset-1.5 ${
                   themeSpinning ? "animate-theme-spin" : ""
                 }`}
               >
@@ -239,6 +235,8 @@ export default function Navbar() {
                 </svg>
               </button>
 
+              <SoundToggle lang={isEs ? "ES" : "EN"} variant="navbar" />
+
               {/* Language Selector */}
               <div className="flex items-center gap-0.5 font-mono text-[10px] text-grayscale-10 bg-grayscale-2/60 p-0.5 rounded-lg border border-grayscale-3/40 shrink-0">
                 <Link
@@ -246,11 +244,10 @@ export default function Navbar() {
                   to={enPath}
                   onClick={handleLangSwitch}
                   data-lang-switch=""
-                  data-cuelume-hover="tick"
                   data-cuelume-toggle=""
                   aria-label="Switch to English"
                   title="English"
-                  className={`px-1.5 sm:px-2 py-0.5 rounded-md transition-[color,background-color,box-shadow] duration-150 ${
+                  className={`relative px-1.5 sm:px-2 py-0.5 rounded-md transition-[color,background-color,box-shadow,transform] duration-150 active:scale-[0.96] after:content-[''] after:absolute after:-inset-1.5 ${
                     !isEs
                       ? "bg-white dark:bg-grayscale-3 text-grayscale-12 font-bold shadow-3xs"
                       : "hover:text-grayscale-12 text-grayscale-10"
@@ -263,11 +260,10 @@ export default function Navbar() {
                   to={esPath}
                   onClick={handleLangSwitch}
                   data-lang-switch=""
-                  data-cuelume-hover="tick"
                   data-cuelume-toggle=""
                   aria-label="Español (Costa Rica)"
                   title="Español (Costa Rica)"
-                  className={`cr-tico-btn px-1.5 sm:px-2 py-0.5 rounded-md transition-[opacity,background-color,box-shadow] duration-200 flex items-center justify-center ${
+                  className={`cr-tico-btn relative px-1.5 sm:px-2 py-0.5 rounded-md transition-[opacity,background-color,box-shadow,transform] duration-200 flex items-center justify-center active:scale-[0.96] after:content-[''] after:absolute after:-inset-1.5 ${
                     isEs
                       ? "bg-white dark:bg-grayscale-3 text-grayscale-12 shadow-3xs"
                       : "opacity-70 hover:opacity-100"
@@ -310,7 +306,6 @@ export default function Navbar() {
                       ? "Abrir menú"
                       : "Open menu"
                 }
-                data-cuelume-hover="tick"
                 data-cuelume-press=""
                 className="mobile-burger-btn sm:hidden relative inline-flex items-center justify-center w-8 h-8 ml-0.5 rounded-md text-grayscale-12 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-9 focus-visible:ring-offset-2"
               >

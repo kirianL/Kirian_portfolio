@@ -91,7 +91,9 @@ export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
     };
   }, []);
 
-  const heading = isEs ? "Código abierto" : "Open Source";
+  const heading = isEs
+    ? "Open source que hice con un poco de café"
+    : "Open source I made with a bit of coffee";
 
   const headingRef = useLineReveal<HTMLHeadingElement>({
     mask: true,
@@ -129,7 +131,7 @@ export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between gap-4 py-3.5 transition-colors duration-200 hover:bg-white/[0.02] -mx-2 px-2 rounded-[6px]"
+                className="group flex items-center justify-between gap-4 py-3.5 transition-colors duration-200 hover:bg-white/[0.02] -mx-2 px-2 rounded-[6px] active:scale-[0.99] transition-[background-color,transform] duration-150"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {item.avatarUrl ? (
@@ -207,7 +209,7 @@ export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
-            className="mt-4 inline-flex items-center font-hero-mono text-[12px] tracking-[0.05em] uppercase text-[#f5f5f580] transition-colors hover:text-[#f5f5f5] cursor-pointer"
+            className="mt-4 inline-flex items-center font-hero-mono text-[12px] tracking-[0.05em] uppercase text-[#f5f5f580] transition-colors hover:text-[#f5f5f5] cursor-pointer active:scale-[0.99] transition-[background-color,transform] duration-150"
           >
             {showAll
               ? isEs

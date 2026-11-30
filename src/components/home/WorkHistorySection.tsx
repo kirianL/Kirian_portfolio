@@ -43,7 +43,7 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
   const isEs = lang === "es";
   const data = dictionaries[isEs ? "ES" : "EN"];
 
-  const workLabel = isEs ? "Trabajo" : "Work";
+  const workLabel = isEs ? "Experiencia" : "Experience";
   const improvementsLabel = isEs ? "Mejoras" : "Improvements";
   const toolsLabel = isEs ? "Herramientas" : "Tools";
 
@@ -88,7 +88,7 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
                   <LogoSlot name={exp.company} />
                   <button
                     type="button"
-                    className="work-history-name work-history-name--button"
+                    className="work-history-name work-history-name--button active:scale-[0.985] transition-transform duration-150"
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => setExpandedIndex(isOpen ? null : i)}

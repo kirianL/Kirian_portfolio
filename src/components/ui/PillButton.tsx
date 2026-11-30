@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { prefetchRoute, useTrajectoryPrefetch } from "@/lib/prefetch";
 
 interface PillButtonProps {
   variant?: "primary-light" | "secondary-dark";
@@ -13,7 +14,7 @@ interface PillButtonProps {
 }
 
 const baseStyles =
-  "group inline-flex items-center justify-center gap-1.5 h-[38px] px-4 rounded-[10px] font-hero-sans text-[14px] font-medium leading-none tracking-[-0.005em] transition-[background-color,color,border-color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] select-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.97]";
+  "group relative inline-flex items-center justify-center gap-1.5 h-[38px] px-4 rounded-[10px] font-hero-sans text-[14px] font-medium leading-none tracking-[-0.005em] transition-[background-color,color,border-color,transform] duration-180 ease-[cubic-bezier(0.23,1,0.32,1)] select-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.97] after:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 hover:after:opacity-100 after:transition-opacity after:duration-160";
 
 export default function PillButton({
   variant = "primary-light",
@@ -27,10 +28,18 @@ export default function PillButton({
 }: PillButtonProps) {
   const variantStyles =
     variant === "primary-light"
-      ? "bg-[#ebebeb] text-[#0a0a0a] hover:bg-white hover:shadow-[0_4px_14px_rgba(255,255,255,0.14)]"
-      : "bg-[#141414] text-[#a3a3a3] border border-white/[0.08] hover:bg-[#1c1c1c] hover:text-[#f5f5f5] hover:border-white/[0.2] hover:shadow-[0_4px_14px_rgba(0,0,0,0.4)]";
+      ? "bg-gradient-to-b from-[#f5f5f5] to-[#e5e5e5] text-[#0a0a0a] shadow-[0_0_0_0.5px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.75),0_1px_2px_rgba(0,0,0,0.28),0_4px_10px_rgba(0,0,0,0.18)] hover:from-white hover:to-[#ededed] after:shadow-[0_6px_18px_rgba(255,255,255,0.16)]"
+      : "bg-gradient-to-b from-[#1a1a1a] to-[#121212] text-[#a3a3a3] border border-white/[0.08] shadow-[0_0_0_0.5px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08),inset_0_0_0_1px_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.35),0_4px_10px_rgba(0,0,0,0.24)] hover:from-[#222222] hover:to-[#181818] hover:text-[#f5f5f5] hover:border-white/[0.18] after:shadow-[0_6px_18px_rgba(0,0,0,0.45)]";
 
   const classes = `${baseStyles} ${variantStyles} ${className}`.trim();
+
+  const { ref: prefetchRef, onFocus: prefetchFocus, onTouchStart: prefetchTouch } =
+    useTrajectoryPrefetch<HTMLAnchorElement>(
+      () => {
+        if (href && !external) prefetchRoute(href);
+      },
+      { enabled: Boolean(href && !external) },
+    );
 
   if (href) {
     if (external) {
@@ -40,7 +49,6 @@ export default function PillButton({
           target="_blank"
           rel="noopener noreferrer"
           aria-label={ariaLabel}
-          data-cuelume-hover="tick"
           data-cuelume-press="page"
           onClick={onClick}
           className={classes}
@@ -53,8 +61,10 @@ export default function PillButton({
     return (
       <Link
         to={href}
+        ref={prefetchRef as React.Ref<HTMLAnchorElement>}
         aria-label={ariaLabel}
-        data-cuelume-hover="tick"
+        onFocus={prefetchFocus}
+        onTouchStart={prefetchTouch}
         data-cuelume-press="page"
         onClick={onClick}
         className={classes}
@@ -68,7 +78,6 @@ export default function PillButton({
     <button
       type={type}
       aria-label={ariaLabel}
-      data-cuelume-hover="tick"
       data-cuelume-press=""
       onClick={onClick}
       className={classes}

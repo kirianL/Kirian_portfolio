@@ -1,7 +1,8 @@
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
+import HeroNavLinks from "@/components/hero/HeroNavLinks";
+import SoundToggle from "@/components/ui/SoundToggle";
 import SpriteStackCanvas, {
   type ChromaMode,
   type ExperimentId,
@@ -191,17 +192,10 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
         <RedDitherBanner />
 
         <div className="bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 pt-4 pb-4 sm:pb-6 flex flex-col">
-          {/* Minimalist back link */}
-          <div className="flex items-center justify-start mb-6">
-            <Link
-              to={isEs ? "/es/" : "/"}
-              data-cuelume-hover="tick"
-              data-cuelume-press="page"
-              className="font-hero-sans text-[13.5px] text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200 inline-flex items-center gap-1.5"
-            >
-              <span aria-hidden="true">←</span>
-              <span>{isEs ? "inicio" : "home"}</span>
-            </Link>
+          {/* Minimalist top bar (nav left, sound toggle right) */}
+          <div className="flex items-center justify-between gap-3 sm:gap-4 mb-6">
+            <HeroNavLinks lang={isEs ? "ES" : "EN"} active="labs" />
+            <SoundToggle lang={isEs ? "ES" : "EN"} variant="hero" />
           </div>
 
           {/* Editorial Title + Minimal Experiment Switcher */}
@@ -224,8 +218,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                     key={tab.id}
                     type="button"
                     onClick={() => selectExperiment(tab.id)}
-                    data-cuelume-hover="tick"
-                    className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                                        className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                       active
                         ? "text-[#d1c5ad]"
                         : "text-[#f5f5f547] hover:text-[#f5f5f59e]"
@@ -273,8 +266,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                     return next;
                   });
                 }}
-                data-cuelume-hover="tick"
-                className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                                className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                   powerOn ? "text-[#d1c5ad]" : "text-[#f5f5f538] hover:text-[#f5f5f58c]"
                 }`}
               >
@@ -289,8 +281,8 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                   setChannel((prev) => (prev + 1) % 3);
                 }}
                 disabled={!powerOn}
-                data-cuelume-hover={powerOn ? "tick" : undefined}
-                className={`font-mono text-[11.5px] transition-colors ${
+                
+                className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 ${
                   powerOn
                     ? "text-[#f5f5f55c] hover:text-[#f5f5f5] cursor-pointer"
                     : "text-[#f5f5f524] cursor-not-allowed"
@@ -308,8 +300,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                     return next;
                   });
                 }}
-                data-cuelume-hover="tick"
-                className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                                className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                   lidOpen ? "text-[#d1c5ad]" : "text-[#f5f5f55c] hover:text-[#f5f5f5]"
                 }`}
               >
@@ -323,8 +314,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
               <button
                 type="button"
                 onClick={cycleTimeSetting}
-                data-cuelume-hover="tick"
-                className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                                className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                   bslFire
                     ? "text-[#f5f5f538] hover:text-[#f5f5f59e]"
                     : timeSetting !== "auto"
@@ -344,8 +334,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                     return next;
                   });
                 }}
-                data-cuelume-hover="tick"
-                className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                                className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                   bslFire
                     ? "text-[#e69254]"
                     : "text-[#f5f5f55c] hover:text-[#f5f5f5]"
@@ -361,8 +350,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
               <button
                 type="button"
                 onClick={cycleChroma}
-                data-cuelume-hover="tick"
-                className="font-mono text-[11.5px] text-[#d1c5ad] hover:text-[#f5f5f5] transition-colors cursor-pointer"
+                                className="font-mono text-[11.5px] text-[#d1c5ad] hover:text-[#f5f5f5] relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer"
               >
                 {chromaMode}
               </button>
@@ -376,8 +364,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                     return next;
                   });
                 }}
-                data-cuelume-hover="tick"
-                className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                                className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                   wristRestAttached
                     ? "text-[#f5f5f55c] hover:text-[#f5f5f5]"
                     : "text-[#d1c5ad]"
@@ -389,8 +376,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
               <button
                 type="button"
                 onClick={() => setDemoTrigger((prev) => prev + 1)}
-                data-cuelume-hover="tick"
-                className="font-mono text-[11.5px] text-[#f5f5f55c] hover:text-[#f5f5f5] transition-colors cursor-pointer"
+                                className="font-mono text-[11.5px] text-[#f5f5f55c] hover:text-[#f5f5f5] relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer"
               >
                 {isEs ? "teclear" : "type demo"}
               </button>
@@ -407,8 +393,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                   return next;
                 });
               }}
-              data-cuelume-hover="tick"
-              className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                            className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                 cesarNight
                   ? "text-[#b884ff]"
                   : "text-[#f5f5f55c] hover:text-[#f5f5f5]"
@@ -427,8 +412,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                 return next;
               });
             }}
-            data-cuelume-hover="tick"
-            className={`font-mono text-[11.5px] transition-colors cursor-pointer ${
+                        className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
               exploded ? "text-[#d1c5ad]" : "text-[#f5f5f55c] hover:text-[#f5f5f5]"
             }`}
           >
@@ -441,8 +425,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
               playSound("tick");
               setAutoRotate((prev) => !prev);
             }}
-            data-cuelume-hover="tick"
-            className="font-mono text-[11.5px] text-[#f5f5f55c] hover:text-[#f5f5f5] transition-colors cursor-pointer"
+                        className="font-mono text-[11.5px] text-[#f5f5f55c] hover:text-[#f5f5f5] relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer"
           >
             {autoRotate ? (isEs ? "pausar" : "pause") : isEs ? "girar" : "spin"}
           </button>
@@ -457,8 +440,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                   return LIGHTING_ORDER[(idx + 1) % LIGHTING_ORDER.length];
                 });
               }}
-              data-cuelume-hover="tick"
-              className="font-mono text-[11.5px] text-[#f5f5f55c] hover:text-[#f5f5f5] transition-colors cursor-pointer"
+                            className="font-mono text-[11.5px] text-[#f5f5f55c] hover:text-[#f5f5f5] relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer"
             >
               {lightingLabel}
             </button>
