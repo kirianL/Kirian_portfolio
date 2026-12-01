@@ -27,6 +27,9 @@ export interface AboutPhotoSource {
  * touching the layout. Drop a replacement with the same name in
  * `public/images/about/` and the polaroid, the caption and the Cambio lightbox
  * all keep working.
+ *
+ * The captions are written in first person and the alt text stays descriptive:
+ * the caption carries the memory, the alt tells a screen reader what is there.
  */
 export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
   portrait: {
@@ -36,12 +39,12 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
     height: 1483,
     meta: "2026",
     alt: {
-      en: "Kirian Luna wearing glasses inside a car.",
-      es: "Kirian Luna con lentes dentro de un auto.",
+      en: "Me in glasses, sitting in a car.",
+      es: "Yo con lentes, dentro del carro.",
     },
     caption: {
-      en: "Recent portrait",
-      es: "Retrato reciente",
+      en: "How I look these days",
+      es: "Así ando estos días",
     },
   },
   campus: {
@@ -52,12 +55,12 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
     meta: "ULatina",
     maxWidth: 640,
     alt: {
-      en: "Universidad Latina de Costa Rica campus building.",
-      es: "Edificio de la Universidad Latina de Costa Rica.",
+      en: "The Universidad Latina de Costa Rica building.",
+      es: "El edificio de la Universidad Latina de Costa Rica.",
     },
     caption: {
-      en: "Where the degree happened",
-      es: "Donde pasó la carrera",
+      en: "Where I did my degree",
+      es: "Aquí hice la carrera",
     },
   },
   graduation: {
@@ -67,12 +70,12 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
     height: 1414,
     meta: "2026",
     alt: {
-      en: "Kirian Luna in a graduation gown and cap, holding his bachelor's degree.",
-      es: "Kirian Luna con toga y birrete, sosteniendo su título de bachillerato.",
+      en: "Me in a gown and cap, holding my degree.",
+      es: "Yo, con toga y birrete, sosteniendo mi título.",
     },
     caption: {
-      en: "Graduation day",
-      es: "Día de graduación",
+      en: "The day I waited for: my university graduation",
+      es: "El día que tanto esperé: mi graduación de la universidad",
     },
   },
   dog: {
@@ -82,8 +85,8 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
     height: 1280,
     meta: "GPL",
     alt: {
-      en: "Golden dog lying on a tiled floor beside a stone wall.",
-      es: "Perro dorado acostado en un piso de cerámica junto a una pared de piedra.",
+      en: "My golden dog resting on the tiled floor.",
+      es: "Mi perro dorado descansando en el piso de cerámica.",
     },
     caption: {
       en: "The deadline supervisor",
@@ -97,8 +100,8 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
     height: 2726,
     meta: "LIM",
     alt: {
-      en: "Costa Rica flag and Limón flag flying together by the sea.",
-      es: "Bandera de Costa Rica y bandera de Limón ondeando juntas junto al mar.",
+      en: "The Costa Rica and Limón flags flying together by the sea.",
+      es: "Las banderas de Costa Rica y Limón ondeando juntas junto al mar.",
     },
     caption: {
       en: "Limón, always",
