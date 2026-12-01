@@ -178,6 +178,14 @@ export default function AboutPage({ lang }: AboutPageProps) {
     disabled: skipReveal,
     bypassSessionGate: true,
   });
+  const closingRef = useRiseIn<HTMLParagraphElement>({
+    start: "view",
+    delay: 280,
+    distance: 8,
+    duration: 700,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
 
   const photos: AboutPhotoView[] = GALLERY_IDS.map((id) => {
     const item = ABOUT_PHOTOS[id];
@@ -557,6 +565,15 @@ export default function AboutPage({ lang }: AboutPageProps) {
                   onCopyEmail={handleCopyEmail}
                 />
               </div>
+
+              <p
+                ref={closingRef}
+                className="mt-7 max-w-[52ch] font-hero-serif text-[17px] sm:text-[18.5px] leading-[1.55] tracking-[-0.005em] text-[#f5f5f5c7] text-pretty"
+              >
+                {isEs
+                  ? "Ahora mismo busco un nuevo rol como ingeniero de software en un equipo ambicioso y con ganas. Me encantaría conversar: estoy abierto a todas las oportunidades."
+                  : "I'm currently looking for a new software engineering role with an ambitious, passionate team. I'd love to chat, and I'm open to all opportunities."}
+              </p>
             </div>
           </section>
         </div>
