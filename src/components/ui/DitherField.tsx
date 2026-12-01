@@ -18,7 +18,7 @@ uniform vec2 u_size;
 uniform float u_time;
 uniform vec3 u_colour;
 uniform float u_field;
-#define PX (1.0 / u_size.y)
+uniform float u_mode;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -39,9 +39,6 @@ float fbm(vec2 p) {
   }
   return value;
 }
-float grain() {
-  return hash(gl_FragCoord.xy * 0.731 + floor(u_time * 12.0) * 1.37) - 0.5;
-}
 
 float bayer2(vec2 a) {
   a = mod(a, 2.0);
@@ -51,21 +48,54 @@ float bayer4(vec2 a) {
   return (4.0 * bayer2(a) + bayer2(floor(a / 2.0)) + 0.5) / 16.0;
 }
 
-float scene(vec2 uv, float aspect, float t) {
+vec4 footerScene(vec2 uv, float t) {
+  float pitch = 3.0;
+  vec2 cell = floor(gl_FragCoord.xy / pitch);
+  vec2 centre = cell * pitch / u_field;
+
+  float drift = t * 0.14;
+  float ridge = fbm(vec2(centre.x * 1.35 + drift * 0.25, centre.y * 0.9 - drift * 0.45));
+  float detail = noise(centre * 3.6 + vec2(-drift * 0.2, drift * 0.3));
+  float field = ridge * 0.72 + detail * 0.28;
+
+  // Inverted horizon mirror of RedDitherBanner: strongest along bottom edge,
+  // organically breaking into cobalt Bayer dots before fading cleanly to 0 alpha
+  // into #0a0a0a with zero rectangular seam on iOS Safari.
+  float vEnv = smoothstep(0.96, 0.0, uv.y);
+  float density = clamp(vEnv * 0.90 + (field - 0.42) * 0.56 * smoothstep(1.0, 0.12, uv.y), 0.0, 1.0);
+  float threshold = bayer4(cell);
+  float dotHit = step(threshold, density * 0.92);
+
+  vec3 deepBlue = vec3(0.015, 0.065, 0.200);
+  vec3 midBlue = vec3(0.039, 0.220, 0.600);
+  vec3 brightBlue = vec3(0.00, 0.52, 1.00);
+
+  vec3 dotColor = mix(midBlue, brightBlue, smoothstep(0.35, 0.85, density));
+  float glowAlpha = vEnv * field * 0.36;
+  float dotAlpha = dotHit * 0.82 * smoothstep(0.03, 0.16, density);
+  float alpha = clamp(max(glowAlpha, dotAlpha), 0.0, 1.0);
+  vec3 col = mix(deepBlue, dotColor, dotAlpha);
+
+  return vec4(col * alpha, alpha);
+}
+
+float cloudScene(float t) {
   float size = max(3.0, floor(u_size.y / 140.0));
   vec2 grid = gl_FragCoord.xy / size;
   vec2 cell = floor(grid);
   vec2 centre = cell * size / u_field;
-  float flame = fbm(centre * vec2(2.2, 1.05) - vec2(0.0, t * 0.08));
-  float detail = noise(centre * 5.0 + vec2(t * 0.05, -t * 0.12));
-  float ramp = smoothstep(0.96, 0.20, uv.y);
-  float tone = clamp(ramp * 1.35 + (flame - 0.45) * 0.85 + (detail - 0.5) * 0.28, 0.0, 1.0);
-  return step(bayer4(cell), tone);
+  float tone = noise(centre * 1.4 + vec2(t * 0.06, 0.0)) * 0.6 + noise(centre * 3.0 - vec2(0.0, t * 0.05)) * 0.4;
+  tone = smoothstep(0.3, 0.74, tone);
+  return step(bayer4(cell), tone) * 0.62;
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / u_size;
-  float ink = clamp(scene(uv, u_size.x / u_size.y, u_time), 0.0, 1.0);
+  vec2 uv = gl_FragCoord.xy / max(u_size, vec2(1.0));
+  if (u_mode > 0.5) {
+    gl_FragColor = footerScene(uv, u_time);
+    return;
+  }
+  float ink = clamp(cloudScene(u_time), 0.0, 1.0);
   gl_FragColor = vec4(u_colour * ink, ink);
 }`;
 
@@ -132,10 +162,15 @@ export default function DitherField({
     const time = gl.getUniformLocation(program, "u_time");
     const tone = gl.getUniformLocation(program, "u_colour");
     const field = gl.getUniformLocation(program, "u_field");
+    const mode = gl.getUniformLocation(program, "u_mode");
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isFooter = variant === "footer";
     let frame = 0;
     let seen = true;
+
+    const getRenderDpr = () =>
+      isFooter ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
     const draw = (now: number) => {
       frame = 0;
@@ -149,13 +184,11 @@ export default function DitherField({
       );
       gl.uniform2f(size, canvas.width, canvas.height);
       gl.uniform1f(time, still ? 8 : now / 1000);
-      // `u_field` is how many device pixels one cloud cell spans. The original
-      // design scales it with the canvas height, which turns a short strip into
-      // one stretched blob with no tone at the bottom. The footer keeps a fixed
-      // cloud size instead, so the strip always holds a few clouds and the
-      // drawing reaches its bottom edge.
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      gl.uniform1f(field, variant === "footer" ? 110 * dpr : canvas.height);
+      gl.uniform1f(mode, isFooter ? 1 : 0);
+      // `u_field` is how many device pixels one cloud cell spans. Keeping a fixed
+      // CSS-pixel cell scale prevents wide footers from stretching into blobs.
+      const dpr = getRenderDpr();
+      gl.uniform1f(field, isFooter ? 140 * dpr : canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (seen && !still) frame = requestAnimationFrame(draw);
@@ -166,8 +199,9 @@ export default function DitherField({
     };
 
     const sized = new ResizeObserver(() => {
-      canvas.width = canvas.clientWidth * Math.min(window.devicePixelRatio || 1, 2);
-      canvas.height = canvas.clientHeight * Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = getRenderDpr();
+      canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
       // Clear on every resize: on iOS the canvas can show its default buffer
       // for one frame, which reads as a grey box over the page colour.

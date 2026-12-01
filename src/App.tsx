@@ -13,6 +13,7 @@ import { initSound, installSoundUnlock } from "@/lib/sound";
 import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
 import { markSessionNavigated } from "@/lib/reveal";
 import { isEditorialShellRoute } from "@/lib/viewTransition";
+import { capturePageview, initPostHogDeferred } from "@/lib/posthog";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
@@ -27,67 +28,6 @@ const AboutPage = lazy(() => import("@/pages/AboutPage"));
 const BlogPage = lazy(() => import("@/pages/BlogPage"));
 const ExperimentsPage = lazy(() => import("@/pages/ExperimentsPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
-
-function initPostHogOnce() {
-  const posthogKey = import.meta.env.PUBLIC_POSTHOG_KEY;
-  const posthogHost =
-    import.meta.env.PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
-
-  if (!posthogKey || typeof window === "undefined") return;
-
-  const isLocalhost =
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1" ||
-    window.location.hostname.endsWith(".local");
-  const ua = navigator.userAgent || "";
-  const isBotOrLighthouse =
-    /bot|crawl|spider|googlebot|chrome-lighthouse|lighthouse|pagespeed|headlesschrome/i.test(
-      ua,
-    );
-
-  if (isLocalhost || isBotOrLighthouse) {
-    (window as any).posthog = (window as any).posthog || {
-      capture: () => {},
-      identify: () => {},
-      init: () => {},
-    };
-    return;
-  }
-
-  const loadPostHog = () => {
-    if ((window as any).__phLoaded) return;
-    (window as any).__phLoaded = true;
-    import("posthog-js")
-      .then(({ default: posthog }) => {
-        posthog.init(posthogKey, {
-          api_host: posthogHost,
-          person_profiles: "identified_only",
-          autocapture: false,
-          disable_surveys: true,
-          capture_performance: false,
-          disable_session_recording: true,
-          advanced_disable_decide: true,
-          loaded: (ph) => {
-            ph.capture("$pageview");
-          },
-        });
-        (window as any).posthog = posthog;
-      })
-      .catch(() => {});
-  };
-
-  const gestureEvents = ["scroll", "touchstart", "click", "keydown"] as const;
-  gestureEvents.forEach((evt) => {
-    window.addEventListener(evt, loadPostHog, { once: true, passive: true });
-  });
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.visibilityState === "hidden") loadPostHog();
-    },
-    { once: true },
-  );
-}
 
 export default function App() {
   const location = useLocation();
@@ -130,10 +70,11 @@ export default function App() {
     // Wake the shared AudioContext on the first real gesture so the first
     // hover/press is never silent (cuelume drops sounds before activation).
     const removeUnlock = installSoundUnlock();
-    initPostHogOnce();
+    const removePostHog = initPostHogDeferred();
     return () => {
       removeSoundInit();
       removeUnlock();
+      removePostHog();
     };
   }, []);
 
@@ -310,9 +251,7 @@ export default function App() {
       }
     }
 
-    if ((window as any).posthog?.capture) {
-      (window as any).posthog.capture("$pageview");
-    }
+    capturePageview(pathname);
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -400,7 +339,10 @@ export default function App() {
         </div>
       </div>
 
-      <SiteFooter lang={isEs ? "es" : "en"} />
+      <SiteFooter
+        lang={isEs ? "es" : "en"}
+        activeRoute={showHeroShell ? heroActiveTab : undefined}
+      />
 
       <SpeedInsights />
       <Analytics />

@@ -1,0 +1,251 @@
+import { useEffect, useRef, useState } from "react";
+import { ensurePostHog } from "@/lib/posthog";
+import { getCountryCodeFromTimeZone, getViewerTimeZone } from "@/lib/viewer-locale";
+
+export type VisitorRankPayload =
+  | {
+      status: "ranked";
+      provisional: boolean;
+      rank: number;
+      globalRank: number;
+      countryCode: string;
+      countryName: string;
+      countryTotal: number;
+      totalVisitors: number;
+      totalCountries: number;
+    }
+  | {
+      status: "global";
+      provisional: false;
+      rank: null;
+      countryCode: null;
+      countryName: null;
+      countryTotal: null;
+      totalVisitors: number;
+      totalCountries: number;
+    };
+
+export type VisitorRankPhase = "idle" | "loading" | "ready" | "error";
+
+interface CachedVisitorRank {
+  distinctId: string;
+  cachedAt: number;
+  payload: VisitorRankPayload;
+}
+
+const CACHE_KEY = "kirian_visitor_rank_v3";
+const CONFIRMED_TTL_MS = 12 * 60 * 60 * 1000;
+const PROVISIONAL_TTL_MS = 10 * 60 * 1000;
+const PROVISIONAL_UPGRADE_DELAY_MS = 5_000;
+
+function readCachedRank(cacheId: string): CachedVisitorRank | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedVisitorRank;
+    if (
+      !parsed ||
+      parsed.distinctId !== cacheId ||
+      parsed.payload?.status !== "ranked" ||
+      typeof parsed.payload.globalRank !== "number"
+    ) {
+      return null;
+    }
+    const age = Date.now() - parsed.cachedAt;
+    const maxAge = parsed.payload.provisional ? PROVISIONAL_TTL_MS : CONFIRMED_TTL_MS;
+    if (age > maxAge) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedRank(cacheId: string, payload: VisitorRankPayload): void {
+  if (typeof window === "undefined" || payload.status !== "ranked") return;
+  try {
+    const entry: CachedVisitorRank = {
+      distinctId: cacheId,
+      cachedAt: Date.now(),
+      payload,
+    };
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Private browsing or storage full — keep state in memory.
+  }
+}
+
+async function fetchRankFromApi(
+  distinctId: string | null,
+  tzCountry: string | null,
+  fresh: boolean,
+  signal: AbortSignal,
+): Promise<VisitorRankPayload | null> {
+  const params = new URLSearchParams();
+  if (distinctId) params.set("distinctId", distinctId);
+  if (tzCountry) params.set("tzCountry", tzCountry);
+  if (fresh) params.set("fresh", "1");
+  const qs = params.toString();
+  const url = qs ? `/api/visitor-rank?${qs}` : "/api/visitor-rank";
+
+  const res = await fetch(url, { signal });
+  if (!res.ok) return null;
+  const json = (await res.json()) as VisitorRankPayload | { status: "unavailable" };
+  if (!json || json.status === "unavailable") return null;
+  return json;
+}
+
+export function useVisitorRank(enabled: boolean): {
+  phase: VisitorRankPhase;
+  data: VisitorRankPayload | null;
+} {
+  const [phase, setPhase] = useState<VisitorRankPhase>("idle");
+  const [data, setData] = useState<VisitorRankPayload | null>(null);
+  const upgradeTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const controller = new AbortController();
+    let upgradeTimer: number | null = null;
+    let disposed = false;
+
+    const run = async () => {
+      const distinctId = await ensurePostHog();
+      if (disposed) return;
+
+      const tzCountry = getCountryCodeFromTimeZone(getViewerTimeZone());
+      const cacheId = distinctId ?? `anon_${tzCountry ?? "none"}`;
+      const cached = readCachedRank(cacheId);
+
+      if (cached) {
+        setData(cached.payload);
+        setPhase("ready");
+
+        // Confirmed PostHog rank: authoritative, no network call needed.
+        const isProvisional =
+          cached.payload.status === "ranked" && cached.payload.provisional;
+        if (!isProvisional || !distinctId || upgradeTriggeredRef.current) {
+          return;
+        }
+        upgradeTriggeredRef.current = true;
+        try {
+          const upgraded = await fetchRankFromApi(
+            distinctId,
+            tzCountry,
+            true,
+            controller.signal,
+          );
+          if (!disposed && upgraded && upgraded.status === "ranked" && !upgraded.provisional) {
+            writeCachedRank(cacheId, upgraded);
+            setData(upgraded);
+          }
+        } catch {
+          // Keep provisional value if background refresh fails.
+        }
+        return;
+      }
+
+      setPhase("loading");
+
+      try {
+        const result = await fetchRankFromApi(
+          distinctId,
+          tzCountry,
+          false,
+          controller.signal,
+        );
+        if (disposed) return;
+
+        if (!result) {
+          setPhase("error");
+          return;
+        }
+
+        writeCachedRank(cacheId, result);
+        setData(result);
+        setPhase("ready");
+
+        // Newly arrived visitor on production may still be ingesting into PostHog ClickHouse;
+        // schedule one silent confirmation check while keeping the locked number.
+        if (
+          distinctId &&
+          result.status === "ranked" &&
+          result.provisional &&
+          !upgradeTriggeredRef.current
+        ) {
+          upgradeTriggeredRef.current = true;
+          upgradeTimer = window.setTimeout(async () => {
+            try {
+              const upgraded = await fetchRankFromApi(
+                distinctId,
+                tzCountry,
+                true,
+                controller.signal,
+              );
+              if (
+                !disposed &&
+                upgraded &&
+                upgraded.status === "ranked" &&
+                !upgraded.provisional
+              ) {
+                writeCachedRank(cacheId, upgraded);
+                setData(upgraded);
+              }
+            } catch {
+              // Keep provisional rank silently.
+            }
+          }, PROVISIONAL_UPGRADE_DELAY_MS);
+        }
+      } catch {
+        if (!disposed && !controller.signal.aborted) {
+          setPhase("error");
+        }
+      }
+    };
+
+    void run();
+
+    return () => {
+      disposed = true;
+      controller.abort();
+      if (upgradeTimer !== null) {
+        window.clearTimeout(upgradeTimer);
+      }
+    };
+  }, [enabled]);
+
+  return { phase, data };
+}
+
+export function formatOrdinalEn(n: number): string {
+  try {
+    const pr = new Intl.PluralRules("en", { type: "ordinal" });
+    const suffixes: Record<string, string> = {
+      one: "st",
+      two: "nd",
+      few: "rd",
+      other: "th",
+    };
+    const rule = pr.select(n);
+    return `${n}${suffixes[rule] ?? "th"}`;
+  } catch {
+    return `#${n}`;
+  }
+}
+
+export function formatCountryName(
+  countryCode: string | null,
+  fallbackName: string | null,
+  lang: "en" | "es",
+): string | null {
+  if (!countryCode) return fallbackName;
+  try {
+    const dn = new Intl.DisplayNames([lang === "es" ? "es" : "en"], {
+      type: "region",
+    });
+    return dn.of(countryCode.toUpperCase()) || fallbackName || countryCode;
+  } catch {
+    return fallbackName || countryCode;
+  }
+}

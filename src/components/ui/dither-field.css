@@ -38,7 +38,7 @@
   background: radial-gradient(closest-side, var(--dh-bg, #fff) 45%, transparent);
 }
 
-.dh-dither h1 {
+.dh-dither:not(.dh-dither--footer) h1 {
   margin: 0;
   font-size: 44px;
   font-weight: 500;
@@ -46,7 +46,7 @@
   letter-spacing: -0.04em;
 }
 
-.dh-dither p {
+.dh-dither:not(.dh-dither--footer) p {
   max-width: 360px;
   margin: 14px auto 0;
   color: var(--dh-muted, #6b6b6b);
@@ -54,52 +54,39 @@
 }
 
 @media (max-width: 640px) {
-  .dh-dither h1 {
+  .dh-dither:not(.dh-dither--footer) h1 {
     font-size: 32px;
   }
 }
 
-/* Footer variant: the field grows out of the bottom edge instead of sitting in
-   a rectangle. The mask is opaque at the bottom and clears towards the top, so
-   the page colour above the footer has no visible seam (important on iOS,
-   where a hard-edged transparent canvas can flash as a grey box). */
+/* Footer variant: inverted bottom-edge horizon matching RedDitherBanner.
+   Anchored strictly along the bottom so upper editorial content stays over pure
+   #0a0a0a with zero seam or grey canvas flash on iOS Safari. */
 .dh-dither--footer {
-  min-height: clamp(440px, 56vh, 600px);
+  --footer-dither-h: clamp(136px, 16vw, 184px);
+  display: block;
+  min-height: auto;
   background: var(--dh-bg, #0a0a0a);
+  color: var(--dh-fg, #f5f5f5);
 }
 
 .dh-dither--footer .dh-dither-art {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--footer-dither-h);
   -webkit-mask-image: none;
   mask-image: none;
 }
 
+.dh-dither--footer .dh-dither-content {
+  isolation: auto;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+}
+
 .dh-dither--footer .dh-dither-content::before {
   content: none;
-}
-
-/* The base styles own the generic `h1` and `p`; the footer writes its own type
-   with utility classes, so the defaults must not win. */
-.dh-dither--footer .dh-dither-content > p,
-.dh-dither--footer .dh-dither-content > h2 {
-  max-width: none;
-  margin: 0;
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  line-height: inherit;
-  letter-spacing: inherit;
-}
-
-.dh-dither--footer .dh-dither-content {
-  width: 100%;
-  padding: clamp(28px, 5vw, 48px);
-}
-
-@media (max-width: 640px) {
-  .dh-dither--footer {
-    min-height: 400px;
-  }
-  .dh-dither--footer .dh-dither-content::before {
-    inset: -24px -40px;
-  }
 }
