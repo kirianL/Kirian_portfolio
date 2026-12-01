@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "fetch:contributions": "node scripts/fetch-github-contributions.mjs",
-    "work:colors": "node scripts/generate-work-colors.mjs"
+    "work:colors": "node scripts/generate-work-colors.mjs",
+    "usage:sync": "node --no-warnings scripts/sync-t3-usage.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

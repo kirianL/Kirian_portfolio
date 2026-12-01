@@ -464,6 +464,16 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
               </button>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-hero-sans text-[13.5px] leading-none">
+                <TransitionLink
+                  to={isEs ? "/es/t3" : "/t3"}
+                  resetScrollMemory
+                  data-cuelume-press="page"
+                  aria-label={isEs ? "Uso de T3 y tokens" : "T3 usage and tokens"}
+                  className="site-footer-link"
+                >
+                  <span>T3</span>
+                  <DiagonalArrowIcon />
+                </TransitionLink>
                 <a
                   href={data.contact.github}
                   target="_blank"

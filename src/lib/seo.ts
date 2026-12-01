@@ -69,6 +69,7 @@ const breadcrumbLabels: Record<string, { en: string; es: string }> = {
   "/projects": { en: "Projects", es: "Proyectos" },
   "/experiments": { en: "Labs", es: "Labs" },
   "/experimentos": { en: "Labs", es: "Labs" },
+  "/t3": { en: "T3 usage", es: "Uso de T3" },
 };
 
 export function defaultBreadcrumbs(

@@ -27,6 +27,7 @@ const ProjectsPage = lazy(() => import("@/pages/ProjectsPage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
 const BlogPage = lazy(() => import("@/pages/BlogPage"));
 const ExperimentsPage = lazy(() => import("@/pages/ExperimentsPage"));
+const T3Page = lazy(() => import("@/pages/T3Page"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
 export default function App() {
@@ -264,16 +265,18 @@ export default function App() {
   }, [pathname, locationKey, navigationType]);
 
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
-  const heroActiveTab: "home" | "projects" | "labs" | "about" | "blog" =
-    cleanPath.includes("/projects")
-      ? "projects"
-      : cleanPath.includes("/experiments") || cleanPath.includes("/experimentos")
-        ? "labs"
-        : cleanPath.includes("/about")
-          ? "about"
-          : cleanPath.includes("/blog")
-            ? "blog"
-            : "home";
+  const heroActiveTab: "home" | "projects" | "labs" | "about" | "blog" | undefined =
+    cleanPath === "/t3" || cleanPath === "/es/t3"
+      ? undefined
+      : cleanPath.includes("/projects")
+        ? "projects"
+        : cleanPath.includes("/experiments") || cleanPath.includes("/experimentos")
+          ? "labs"
+          : cleanPath.includes("/about")
+            ? "about"
+            : cleanPath.includes("/blog")
+              ? "blog"
+              : "home";
 
   return (
     <>
@@ -332,6 +335,10 @@ export default function App() {
                 <Route path="/experiments/" element={<ExperimentsPage lang="en" />} />
                 <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
                 <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
+                <Route path="/t3" element={<T3Page lang="en" />} />
+                <Route path="/t3/" element={<T3Page lang="en" />} />
+                <Route path="/es/t3" element={<T3Page lang="es" />} />
+                <Route path="/es/t3/" element={<T3Page lang="es" />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </div>
