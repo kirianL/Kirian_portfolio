@@ -179,7 +179,7 @@ export default function AboutPolaroid({
 
           <Cambio.Popup
             transition={transition}
-            className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#ede9e0] p-[6px] sm:p-[7px] [--frame-pad:6px] sm:[--frame-pad:7px] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] outline-none transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            className="cambio-work-popup z-[1001] outline-none transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
             style={{ width: frameWidth }}
           >
             <Cambio.Title className="sr-only">
@@ -188,35 +188,44 @@ export default function AboutPolaroid({
             <Cambio.Description className="sr-only">
               {activePhoto.alt}
             </Cambio.Description>
-            <span
-              className="relative block w-full overflow-hidden rounded-[2px] bg-[#ede9e0] transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-              style={{ height: frameHeight }}
+            {/* The polaroid is the card; the caption lives below it, on the
+                backdrop, never inside the cream frame. */}
+            <div className="[--frame-pad:6px] sm:[--frame-pad:7px] overflow-hidden rounded-[10px] bg-[#ede9e0] p-[var(--frame-pad)] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)]">
+              <span
+                className="relative block w-full overflow-hidden rounded-[2px] bg-[#ede9e0] transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                style={{ height: frameHeight }}
+              >
+                <AnimatePresence initial={false}>
+                  <motion.img
+                    key={activePhoto.id}
+                    src={activePhoto.src}
+                    alt={activePhoto.alt}
+                    width={activePhoto.width}
+                    height={activePhoto.height}
+                    decoding="async"
+                    draggable={false}
+                    initial={{ x: direction * 48, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    exit={{ x: direction * -48, opacity: 0 }}
+                    transition={slideTransition}
+                    className="absolute inset-0 block h-full w-full object-contain"
+                  />
+                </AnimatePresence>
+              </span>
+            </div>
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.14, ease: [0.23, 1, 0.32, 1] }}
+              className="mt-3 px-1 sm:mt-4"
             >
-              <AnimatePresence initial={false}>
-                <motion.img
-                  key={activePhoto.id}
-                  src={activePhoto.src}
-                  alt={activePhoto.alt}
-                  width={activePhoto.width}
-                  height={activePhoto.height}
-                  decoding="async"
-                  draggable={false}
-                  initial={{ x: direction * 48, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  exit={{ x: direction * -48, opacity: 0 }}
-                  transition={slideTransition}
-                  className="absolute inset-0 block h-full w-full object-contain"
-                />
-              </AnimatePresence>
-            </span>
-            <div className="px-2 pb-2 pt-4 sm:px-3">
-              <p className="font-hero-serif text-[22px] leading-[1.15] text-[#211d18] sm:text-[25px]">
+              <p className="font-hero-serif text-[20px] leading-[1.18] text-[#ece7dc] sm:text-[23px]">
                 {activePhoto.caption}
               </p>
-              <p className="mt-1 hidden font-hero-sans text-[12px] leading-[1.5] text-[#6b6355] sm:block">
+              <p className="mt-1 font-hero-sans text-[12px] leading-[1.55] text-[#f5f5f5a0]">
                 {activePhoto.alt}
               </p>
-            </div>
+            </motion.div>
           </Cambio.Popup>
         </Cambio.Portal>
       </Cambio.Root>

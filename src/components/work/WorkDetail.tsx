@@ -488,6 +488,9 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                 ? activeSection.titleEs
                 : activeSection.titleEn;
               const activeWhy = isEs ? activeSection.whyEs : activeSection.whyEn;
+              const activeLabel = isEs
+                ? activeSection.labelEs
+                : activeSection.labelEn;
               const activeRatio = activeSection.width / activeShotHeight;
               const popupWidth = `min(92vw, 1120px, calc(72dvh * ${activeRatio}))`;
               const popupMediaHeight = `calc(${popupWidth} * ${
@@ -654,7 +657,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
 
                       <Cambio.Popup
                         transition={cambioTransition}
-                        className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#111111] ring-1 ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] outline-none transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                        className="cambio-work-popup z-[1001] outline-none transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
                         style={{ width: popupWidth }}
                       >
                         <Cambio.Title className="sr-only">
@@ -663,6 +666,9 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                         <Cambio.Description className="sr-only">
                           {activeWhy}
                         </Cambio.Description>
+                        {/* The capture is the card; label and title sit below
+                            it on the backdrop, never inside the black frame. */}
+                        <div className="overflow-hidden rounded-[10px] bg-[#111111] ring-1 ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
                         <div
                           className="relative w-full transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
                           style={{ height: popupMediaHeight }}
@@ -721,14 +727,20 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                           </AnimatePresence>
                           </div>
                         </div>
-                        <div className="border-t border-white/[0.08] px-5 py-4 sm:px-6">
+                        </div>
+                        <motion.div
+                          initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.28, delay: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                          className="mt-3.5 px-0.5"
+                        >
                           <p className="font-hero-sans text-[11px] font-medium tabular-nums tracking-[0.08em] text-[#d1c5ad]">
-                            {sectionLabel}
+                            {activeLabel}
                           </p>
                           <p className="mt-1 font-hero-serif text-[18px] leading-[1.2] text-[#ece7dc] sm:text-[21px]">
-                            {sectionTitle}
+                            {activeTitle}
                           </p>
-                        </div>
+                        </motion.div>
                       </Cambio.Popup>
                     </Cambio.Portal>
                   </Cambio.Root>
