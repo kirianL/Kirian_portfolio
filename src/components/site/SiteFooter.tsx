@@ -31,7 +31,7 @@ export default function SiteFooter({ lang }: SiteFooterProps) {
       }
     >
       <DitherField variant="footer" className="site-footer-field">
-        <div className="mx-auto flex w-full max-w-[1040px] flex-col justify-between gap-12 pt-28 text-left">
+        <div className="mx-auto flex w-full max-w-[1040px] flex-col justify-between gap-12 pt-40 text-left">
           <div className="flex flex-col justify-between gap-10 md:flex-row md:items-start">
             <div className="max-w-[34ch]">
               <p className="font-hero-serif text-[28px] leading-[1.1] tracking-[-0.02em] text-[#f5f5f5]">
