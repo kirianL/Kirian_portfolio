@@ -53,9 +53,20 @@ export default function AboutPolaroid({
   const slideTransition = prefersReduced
     ? { duration: 0.01 }
     : { duration: 0.3, ease: [0.23, 1, 0.32, 1] as const };
-  // The frame follows the polaroid that opened the lightbox, so stepping keeps
-  // the box still and only the photo slides horizontally inside it.
-  const ratio = photo.width / photo.height;
+  // The frame follows the photo on screen, not the one that opened the
+  // lightbox: stepping from a landscape shot to a portrait one (or back)
+  // re-shapes the polaroid instead of letterboxing the new photo inside a
+  // stale box.
+  const ratio = activePhoto.width / activePhoto.height;
+  // One expression drives both axes so the frame can grow or shrink without
+  // ever distorting the photo: width caps at the viewport, the photo's own
+  // ceiling and 70% of the viewport height, and the height follows the ratio.
+  const frameWidth = `min(90vw, ${
+    activePhoto.maxWidth ? `${activePhoto.maxWidth}px` : "1080px"
+  }, calc(70svh * ${ratio}))`;
+  const frameHeight = `calc((${frameWidth} - (var(--frame-pad) * 2)) * ${
+    activePhoto.height / activePhoto.width
+  })`;
 
   return (
     <figure className={`group relative ${className}`}>
@@ -168,12 +179,8 @@ export default function AboutPolaroid({
 
           <Cambio.Popup
             transition={transition}
-            className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#ede9e0] p-[6px] sm:p-[7px] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] outline-none"
-            style={{
-              width: photo.maxWidth
-                ? `min(90vw, ${photo.maxWidth}px, calc(70svh * ${ratio}))`
-                : `min(90vw, 1080px, calc(70svh * ${ratio}))`,
-            }}
+            className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#ede9e0] p-[6px] sm:p-[7px] [--frame-pad:6px] sm:[--frame-pad:7px] shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] outline-none transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            style={{ width: frameWidth }}
           >
             <Cambio.Title className="sr-only">
               {activePhoto.caption}
@@ -182,10 +189,8 @@ export default function AboutPolaroid({
               {activePhoto.alt}
             </Cambio.Description>
             <span
-              className="relative block w-full overflow-hidden rounded-[2px] bg-[#ede9e0]"
-              style={{
-                aspectRatio: `${photo.width} / ${photo.height}`,
-              }}
+              className="relative block w-full overflow-hidden rounded-[2px] bg-[#ede9e0] transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+              style={{ height: frameHeight }}
             >
               <AnimatePresence initial={false}>
                 <motion.img

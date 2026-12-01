@@ -471,10 +471,9 @@ function WorkDetailView({ lang }: WorkDetailProps) {
               const shotSrc = isEs ? section.imageEs : section.imageEn;
               const shotHeight = isEs ? section.heightEs : section.heightEn;
               const shotVideo = isEs ? section.videoEs : section.videoEn;
-              const ratio = section.width / shotHeight;
-              // The open Root stays mounted while stepping, so the popup keeps
-              // the frame of the capture that opened it and the active image
-              // letterboxes inside. That keeps every step horizontal.
+              // The open Root stays mounted while stepping. The frame tracks the
+              // active capture, so a portrait shot and a landscape shot each get
+              // their own box instead of being letterboxed inside the first one.
               const activeSection = sections[activeLightboxIndex] ?? section;
               const activeShotSrc = isEs
                 ? activeSection.imageEs
@@ -489,6 +488,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                 ? activeSection.titleEs
                 : activeSection.titleEn;
               const activeWhy = isEs ? activeSection.whyEs : activeSection.whyEn;
+              const activeRatio = activeSection.width / activeShotHeight;
+              const popupWidth = `min(92vw, 1120px, calc(72dvh * ${activeRatio}))`;
+              const popupMediaHeight = `calc(${popupWidth} * ${
+                activeShotHeight / activeSection.width
+              })`;
               const prevSection =
                 sections[
                   (activeLightboxIndex - 1 + sections.length) % sections.length
@@ -650,8 +654,8 @@ function WorkDetailView({ lang }: WorkDetailProps) {
 
                       <Cambio.Popup
                         transition={cambioTransition}
-                        className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#111111] ring-1 ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] outline-none"
-                        style={{ width: `min(92vw, 1120px, calc(72dvh * ${ratio}))` }}
+                        className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#111111] ring-1 ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] outline-none transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                        style={{ width: popupWidth }}
                       >
                         <Cambio.Title className="sr-only">
                           {activeTitle}
@@ -660,10 +664,8 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                           {activeWhy}
                         </Cambio.Description>
                         <div
-                          className="relative w-full"
-                          style={{
-                            aspectRatio: `${activeSection.width} / ${activeShotHeight}`,
-                          }}
+                          className="relative w-full transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                          style={{ height: popupMediaHeight }}
                         >
                           <div className="absolute inset-0 overflow-hidden">
                             <AnimatePresence initial={false}>
