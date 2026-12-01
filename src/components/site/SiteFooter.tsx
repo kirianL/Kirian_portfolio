@@ -230,7 +230,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
   const isRanked = hasLiveData && rankData.status === "ranked";
 
   useEffect(() => {
-    if (!isRanked || rankVisible) return;
+    if (rankVisible) return;
     const node = rankBlockRef.current;
     if (!node || typeof IntersectionObserver === "undefined") {
       setRankVisible(true);
@@ -255,7 +255,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
       observer.disconnect();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isRanked, rankVisible]);
+  }, [rankVisible]);
 
   const headingRef = useLineReveal<HTMLHeadingElement>({
     unit: "words",
@@ -464,16 +464,6 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
               </button>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-hero-sans text-[13.5px] leading-none">
-                <TransitionLink
-                  to={isEs ? "/es/t3" : "/t3"}
-                  resetScrollMemory
-                  data-cuelume-press="page"
-                  aria-label={isEs ? "Uso de T3 y tokens" : "T3 usage and tokens"}
-                  className="site-footer-link"
-                >
-                  <span>T3</span>
-                  <DiagonalArrowIcon />
-                </TransitionLink>
                 <a
                   href={data.contact.github}
                   target="_blank"
@@ -510,51 +500,64 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
 
           {/* Layer 2: Centered Real PostHog GeoIP Visitor Counter */}
           <div className="mt-8 flex min-h-[52px] items-center justify-center text-center">
-            {isLoading ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-[16px] w-[200px] max-w-[70vw] rounded bg-white/[0.08] animate-pulse motion-reduce:animate-none"
-                />
-                <span className="sr-only">
-                  {isEs ? "Cargando visitas" : "Loading visitor count"}
-                </span>
-              </>
-            ) : hasLiveData && rankData.status === "ranked" ? (
+            {isLoading || (hasLiveData && rankData.status === "ranked") ? (
               <div
                 ref={rankBlockRef}
                 data-visible={rankVisible ? "true" : "false"}
                 className="site-footer-rank-block site-footer-telemetry-line"
               >
                 <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 font-hero-sans text-[13px] leading-[1.45] text-[#f5f5f5b8]">
-                  {isEs ? (
-                    <>
-                      <span>
-                        Eres el visitante{" "}
-                        <span className="font-mono tabular-nums text-[#f5f5f5]">
-                          #{rankData.rank}
-                        </span>{" "}
-                        de
+                  <span>
+                    {isEs ? "Eres el visitante " : "You're visitor "}
+                    <span className="relative inline-flex items-center align-baseline font-mono tabular-nums text-[#f5f5f5]">
+                      <span>#</span>
+                      <span className="relative inline-flex items-center">
+                        <span
+                          className={
+                            isLoading
+                              ? "opacity-0 select-none"
+                              : "inline-flex items-center"
+                          }
+                          aria-hidden={isLoading || undefined}
+                        >
+                          <SlotText
+                            text={
+                              !isLoading && isRanked && (rankVisible || reducedMotion)
+                                ? String(rankData.rank)
+                                : "--"
+                            }
+                            options={{
+                              direction: "up",
+                              stagger: reducedMotion ? 0 : 18,
+                              duration: reducedMotion ? 0 : 280,
+                              easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+                              bounce: 0,
+                              skipUnchanged: true,
+                              interrupt: true,
+                            }}
+                          />
+                        </span>
+                        {isLoading ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-0 my-auto h-[13px] w-full rounded bg-white/[0.1] animate-pulse motion-reduce:animate-none"
+                          />
+                        ) : null}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#f5f5f5]">
-                        <CountryFlag code={rankData.countryCode} />
-                        <span>{localizedCountry}</span>
-                      </span>
-                    </>
+                    </span>
+                    {isEs ? " de" : " from"}
+                  </span>
+
+                  {isLoading ? (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-[13px] w-[76px] rounded bg-white/[0.08] animate-pulse motion-reduce:animate-none"
+                    />
                   ) : (
-                    <>
-                      <span>
-                        You&apos;re visitor{" "}
-                        <span className="font-mono tabular-nums text-[#f5f5f5]">
-                          #{rankData.rank}
-                        </span>{" "}
-                        from
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#f5f5f5]">
-                        <CountryFlag code={rankData.countryCode} />
-                        <span>{localizedCountry}</span>
-                      </span>
-                    </>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#f5f5f5]">
+                      <CountryFlag code={rankData!.countryCode} />
+                      <span>{localizedCountry}</span>
+                    </span>
                   )}
                 </span>
 
@@ -577,12 +580,53 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                       className="site-footer-rank-branch-path"
                     />
                   </svg>
-                  <span className="site-footer-rank-global font-mono text-[11px] leading-none tabular-nums tracking-[0.02em] text-[#f5f5f594] pb-[1px]">
-                    {isEs
-                      ? `y #${rankData.globalRank} en el mundo`
-                      : `and #${rankData.globalRank} in the world`}
+                  <span className="site-footer-rank-global inline-flex items-center gap-1 font-mono text-[11px] leading-none tabular-nums tracking-[0.02em] text-[#f5f5f594] pb-[1px]">
+                    <span>{isEs ? "y" : "and"}</span>
+                    <span className="inline-flex items-center">
+                      <span>#</span>
+                      <span className="relative inline-flex items-center">
+                        <span
+                          className={
+                            isLoading
+                              ? "opacity-0 select-none"
+                              : "inline-flex items-center"
+                          }
+                          aria-hidden={isLoading || undefined}
+                        >
+                          <SlotText
+                            text={
+                              !isLoading && isRanked && (rankVisible || reducedMotion)
+                                ? String(rankData.globalRank)
+                                : "---"
+                            }
+                            options={{
+                              direction: "up",
+                              stagger: reducedMotion ? 0 : 18,
+                              duration: reducedMotion ? 0 : 280,
+                              easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+                              bounce: 0,
+                              skipUnchanged: true,
+                              interrupt: true,
+                            }}
+                          />
+                        </span>
+                        {isLoading ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-0 my-auto h-[11px] w-full rounded bg-white/[0.1] animate-pulse motion-reduce:animate-none"
+                          />
+                        ) : null}
+                      </span>
+                    </span>
+                    <span>{isEs ? "en el mundo" : "in the world"}</span>
                   </span>
                 </span>
+
+                {isLoading ? (
+                  <span className="sr-only">
+                    {isEs ? "Cargando visitas" : "Loading visitor count"}
+                  </span>
+                ) : null}
               </div>
             ) : hasLiveData && rankData.status === "global" ? (
               <span

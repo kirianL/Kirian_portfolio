@@ -1,5 +1,5 @@
 import * as React from "react";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Navigate,
   Route,
@@ -27,7 +27,6 @@ const ProjectsPage = lazy(() => import("@/pages/ProjectsPage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
 const BlogPage = lazy(() => import("@/pages/BlogPage"));
 const ExperimentsPage = lazy(() => import("@/pages/ExperimentsPage"));
-const T3Page = lazy(() => import("@/pages/T3Page"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
 export default function App() {
@@ -151,8 +150,9 @@ export default function App() {
     };
   }, []);
 
-  // Scroll restoration + PostHog pageview on route change
-  useEffect(() => {
+  // Scroll restoration + PostHog pageview on route change (runs before paint so
+  // footer-initiated navigations never flash at the previous scroll offset).
+  useLayoutEffect(() => {
     const savedLangScroll = sessionStorage.getItem("portfolio_lang_scroll");
     let targetY = 0;
     let shouldRestore = false;
@@ -185,7 +185,7 @@ export default function App() {
         // Lenis caches the previous page's height. Without a resize it clamps
         // the restore to the old page's max scroll and keeps forcing it back.
         if (refreshDimensions) lenis.resize();
-        lenis.scrollTo(y, { immediate: true });
+        lenis.scrollTo(y, { immediate: true, force: true });
       }
       window.scrollTo({ top: y, left: 0, behavior: "instant" });
     };
@@ -265,18 +265,16 @@ export default function App() {
   }, [pathname, locationKey, navigationType]);
 
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
-  const heroActiveTab: "home" | "projects" | "labs" | "about" | "blog" | undefined =
-    cleanPath === "/t3" || cleanPath === "/es/t3"
-      ? undefined
-      : cleanPath.includes("/projects")
-        ? "projects"
-        : cleanPath.includes("/experiments") || cleanPath.includes("/experimentos")
-          ? "labs"
-          : cleanPath.includes("/about")
-            ? "about"
-            : cleanPath.includes("/blog")
-              ? "blog"
-              : "home";
+  const heroActiveTab: "home" | "projects" | "labs" | "about" | "blog" =
+    cleanPath.includes("/projects")
+      ? "projects"
+      : cleanPath.includes("/experiments") || cleanPath.includes("/experimentos")
+        ? "labs"
+        : cleanPath.includes("/about")
+          ? "about"
+          : cleanPath.includes("/blog")
+            ? "blog"
+            : "home";
 
   return (
     <>
@@ -335,10 +333,6 @@ export default function App() {
                 <Route path="/experiments/" element={<ExperimentsPage lang="en" />} />
                 <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
                 <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
-                <Route path="/t3" element={<T3Page lang="en" />} />
-                <Route path="/t3/" element={<T3Page lang="en" />} />
-                <Route path="/es/t3" element={<T3Page lang="es" />} />
-                <Route path="/es/t3/" element={<T3Page lang="es" />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </div>

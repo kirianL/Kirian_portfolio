@@ -34,9 +34,7 @@ export function isEditorialShellRoute(path: string): boolean {
     base === "/about" ||
     base === "/es/about" ||
     base === "/blog" ||
-    base === "/es/blog" ||
-    base === "/t3" ||
-    base === "/es/t3"
+    base === "/es/blog"
   );
 }
 

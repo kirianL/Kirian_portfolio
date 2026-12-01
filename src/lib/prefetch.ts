@@ -24,7 +24,6 @@ function normalizeRouteKey(path: string): string {
 function getRouteLoader(key: string): (() => Promise<unknown>) | null {
   if (key === "/projects") return () => import("@/pages/ProjectsPage");
   if (key === "/about") return () => import("@/pages/AboutPage");
-  if (key === "/t3") return () => import("@/pages/T3Page");
   if (key === "/experiments" || key === "/experimentos") {
     return () => import("@/pages/ExperimentsPage");
   }
