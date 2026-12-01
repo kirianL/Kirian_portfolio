@@ -25,7 +25,7 @@ export default function SiteFooter({ lang }: SiteFooterProps) {
         {
           "--dh-bg": "#0a0a0a",
           "--dh-fg": "#f5f5f5",
-          "--dh-accent": "#d1c5ad",
+          "--dh-accent": "#2563ff",
           "--dh-muted": "#f5f5f580",
         } as CSSProperties
       }
