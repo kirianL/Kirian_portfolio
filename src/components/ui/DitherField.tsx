@@ -56,9 +56,11 @@ float scene(vec2 uv, float aspect, float t) {
   vec2 grid = gl_FragCoord.xy / size;
   vec2 cell = floor(grid);
   vec2 centre = cell * size / u_field;
-  float tone = noise(centre * 1.4 + vec2(t * 0.06, 0.0)) * 0.6 + noise(centre * 3.0 - vec2(0.0, t * 0.05)) * 0.4;
-  tone = smoothstep(0.3, 0.74, tone);
-  return step(bayer4(cell), tone) * 0.62;
+  float n = noise(centre * 1.4 + vec2(t * 0.06, 0.0)) * 0.6 + noise(centre * 3.0 - vec2(0.0, t * 0.05)) * 0.4;
+  float ramp = smoothstep(0.95, 0.35, uv.y);
+  float tone = clamp(ramp * 1.25 + (n - 0.5) * 0.45 * (1.0 - smoothstep(0.0, 0.42, uv.y) * 0.0), 0.0, 1.0);
+  if (uv.y < 0.36) return 1.0;
+  return step(bayer4(cell), tone);
 }
 
 void main() {
