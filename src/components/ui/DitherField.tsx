@@ -58,9 +58,8 @@ float scene(vec2 uv, float aspect, float t) {
   vec2 centre = cell * size / u_field;
   float flame = fbm(centre * vec2(2.2, 1.05) - vec2(0.0, t * 0.08));
   float detail = noise(centre * 5.0 + vec2(t * 0.05, -t * 0.12));
-  float ramp = smoothstep(0.98, 0.38, uv.y);
-  float tone = clamp(ramp * 1.15 + (flame - 0.45) * 0.85 + (detail - 0.5) * 0.28, 0.0, 1.0);
-  if (uv.y < 0.40) return 1.0;
+  float ramp = smoothstep(0.96, 0.20, uv.y);
+  float tone = clamp(ramp * 1.35 + (flame - 0.45) * 0.85 + (detail - 0.5) * 0.28, 0.0, 1.0);
   return step(bayer4(cell), tone);
 }
 
