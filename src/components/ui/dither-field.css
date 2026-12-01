@@ -73,6 +73,10 @@
   mask-image: none;
 }
 
+.dh-dither--footer .dh-dither-content::before {
+  content: none;
+}
+
 /* The base styles own the generic `h1` and `p`; the footer writes its own type
    with utility classes, so the defaults must not win. */
 .dh-dither--footer .dh-dither-content > p,
