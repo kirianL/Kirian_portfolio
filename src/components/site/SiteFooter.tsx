@@ -20,62 +20,93 @@ export default function SiteFooter({ lang }: SiteFooterProps) {
 
   return (
     <footer
-      className="site-footer relative bg-[#0a0a0a] text-[#f5f5f5]"
+      className="site-footer relative bg-[#0a0a0a] text-[#171717]"
       style={
         {
           "--dh-bg": "#0a0a0a",
-          "--dh-fg": "#f5f5f5",
-          "--dh-accent": "#2563ff",
-          "--dh-muted": "#f5f5f580",
+          "--dh-fg": "#171717",
+          "--dh-accent": "#eceae4",
+          "--dh-muted": "#17171799",
         } as CSSProperties
       }
     >
       <DitherField variant="footer" className="site-footer-field">
-        <p className="font-hero-mono text-[10.5px] uppercase tracking-[0.18em] text-[#f5f5f54d]">
-          Costa Rica, GMT-6
-        </p>
+        <div className="mx-auto flex w-full max-w-[1040px] flex-col justify-between gap-12 pt-28 text-left">
+          <div className="flex flex-col justify-between gap-10 md:flex-row md:items-start">
+            <div className="max-w-[34ch]">
+              <p className="font-hero-serif text-[28px] leading-[1.1] tracking-[-0.02em] text-[#171717]">
+                Kirian Luna
+              </p>
+              <p className="mt-3 font-hero-sans text-[13.5px] leading-[1.6] text-[#17171799]">
+                {isEs
+                  ? "Ingeniero de software y design engineer. Construyo productos digitales desde Limón, Costa Rica."
+                  : "Software engineer and design engineer. Building digital products from Limón, Costa Rica."}
+              </p>
+            </div>
 
-        <p className="mt-3 font-hero-serif text-[clamp(38px,7vw,72px)] leading-[1.02] tracking-[-0.02em] text-[#f5f5f5]">
-          Kirian Luna
-        </p>
+            <div className="flex flex-wrap gap-12 sm:gap-16 font-hero-mono text-[11.5px] uppercase tracking-[0.12em]">
+              <div>
+                <p className="text-[#17171770] mb-3">
+                  {isEs ? "Páginas" : "Pages"}
+                </p>
+                <ul className="space-y-2 text-[#171717]">
+                  <li>
+                    <a href={isEs ? "/es/" : "/"} className="hover:opacity-60 transition-opacity">
+                      {isEs ? "Inicio" : "Home"}
+                    </a>
+                  </li>
+                  <li>
+                    <a href={isEs ? "/es/projects" : "/projects"} className="hover:opacity-60 transition-opacity">
+                      {isEs ? "Proyectos" : "Projects"}
+                    </a>
+                  </li>
+                  <li>
+                    <a href={isEs ? "/es/experimentos" : "/experiments"} className="hover:opacity-60 transition-opacity">
+                      Labs
+                    </a>
+                  </li>
+                  <li>
+                    <a href={isEs ? "/es/about" : "/about"} className="hover:opacity-60 transition-opacity">
+                      {isEs ? "Sobre mí" : "About"}
+                    </a>
+                  </li>
+                  <li>
+                    <a href={isEs ? "/es/blog" : "/blog"} className="hover:opacity-60 transition-opacity">
+                      Blog
+                    </a>
+                  </li>
+                </ul>
+              </div>
 
-        <p className="mt-3 max-w-[46ch] font-hero-sans text-[14px] leading-[1.6] text-[#f5f5f573]">
-          {isEs
-            ? "Ingeniero de software y design engineer. Construyo productos digitales desde Limón, Costa Rica."
-            : "Software engineer and design engineer. I build digital products from Limón, Costa Rica."}
-        </p>
+              <div>
+                <p className="text-[#17171770] mb-3">
+                  {isEs ? "Contacto" : "Connect"}
+                </p>
+                <ul className="space-y-2 text-[#171717]">
+                  <li>
+                    <a href={`mailto:${data.contact.email}`} className="hover:opacity-60 transition-opacity">
+                      Email
+                    </a>
+                  </li>
+                  <li>
+                    <a href={data.contact.github} target="_blank" rel="noopener noreferrer" className="hover:opacity-60 transition-opacity">
+                      GitHub
+                    </a>
+                  </li>
+                  <li>
+                    <a href={data.contact.linkedin} target="_blank" rel="noopener noreferrer" className="hover:opacity-60 transition-opacity">
+                      LinkedIn
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
 
-        <nav
-          aria-label={isEs ? "Enlaces de contacto" : "Contact links"}
-          className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-hero-sans text-[13px] text-[#f5f5f5a6]"
-        >
-          <a
-            href={`mailto:${data.contact.email}`}
-            className="transition-colors duration-200 hover:text-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
-          >
-            {isEs ? "Escríbeme" : "Email me"}
-          </a>
-          <a
-            href={data.contact.github}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="transition-colors duration-200 hover:text-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
-          >
-            GitHub
-          </a>
-          <a
-            href={data.contact.linkedin}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="transition-colors duration-200 hover:text-[#f5f5f5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
-          >
-            LinkedIn
-          </a>
-        </nav>
-
-        <div className="mt-12 flex w-full flex-col items-center justify-between gap-2 border-t border-white/[0.06] pt-4 font-hero-mono text-[10px] uppercase tracking-[0.14em] text-[#f5f5f538] sm:flex-row">
-          <span>© {year} Kirian Luna</span>
-          <span>Limón, Costa Rica</span>
+          <div className="flex w-full flex-col items-start justify-between gap-2 border-t border-black/10 pt-5 font-hero-mono text-[10.5px] uppercase tracking-[0.14em] text-[#17171775] sm:flex-row sm:items-center">
+            <span>© {year} Kirian Luna</span>
+            <span>Limón, Costa Rica — GMT-6</span>
+          </div>
         </div>
       </DitherField>
     </footer>
