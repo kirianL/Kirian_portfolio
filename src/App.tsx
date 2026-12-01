@@ -17,6 +17,7 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import EditorialHeroHeader from "@/components/hero/EditorialHeroHeader";
+import SiteFooter from "@/components/site/SiteFooter";
 import HomePage from "@/pages/HomePage";
 
 const WorkDetail = lazy(() => import("@/components/work/WorkDetail"));
@@ -398,6 +399,8 @@ export default function App() {
           </Suspense>
         </div>
       </div>
+
+      <SiteFooter lang={isEs ? "es" : "en"} />
 
       <SpeedInsights />
       <Analytics />
