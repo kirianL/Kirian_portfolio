@@ -651,10 +651,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                       <Cambio.Popup
                         transition={cambioTransition}
                         className="cambio-work-popup z-[1001] overflow-hidden rounded-[10px] bg-[#111111] ring-1 ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] outline-none"
-                        style={{
-                          width: `min(92vw, 1120px, calc(72dvh * ${ratio}))`,
-                          aspectRatio: `${section.width} / ${shotHeight}`,
-                        }}
+                        style={{ width: `min(92vw, 1120px, calc(72dvh * ${ratio}))` }}
                       >
                         <Cambio.Title className="sr-only">
                           {activeTitle}
@@ -662,9 +659,15 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                         <Cambio.Description className="sr-only">
                           {activeWhy}
                         </Cambio.Description>
-                        <div className="relative h-full w-full overflow-hidden">
-                          <AnimatePresence initial={false}>
-                            {activeShotVideo ? (
+                        <div
+                          className="relative w-full"
+                          style={{
+                            aspectRatio: `${activeSection.width} / ${activeShotHeight}`,
+                          }}
+                        >
+                          <div className="absolute inset-0 overflow-hidden">
+                            <AnimatePresence initial={false}>
+                              {activeShotVideo ? (
                               <motion.video
                                 key={activeSection.id}
                                 src={activeShotVideo}
@@ -714,6 +717,15 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                               />
                             )}
                           </AnimatePresence>
+                          </div>
+                        </div>
+                        <div className="border-t border-white/[0.08] px-5 py-4 sm:px-6">
+                          <p className="font-hero-sans text-[11px] font-medium tabular-nums tracking-[0.08em] text-[#d1c5ad]">
+                            {sectionLabel}
+                          </p>
+                          <p className="mt-1 font-hero-serif text-[18px] leading-[1.2] text-[#ece7dc] sm:text-[21px]">
+                            {sectionTitle}
+                          </p>
                         </div>
                       </Cambio.Popup>
                     </Cambio.Portal>

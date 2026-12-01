@@ -204,6 +204,14 @@ export default function AboutPolaroid({
                 />
               </AnimatePresence>
             </span>
+            <div className="px-2 pb-2 pt-4 sm:px-3">
+              <p className="font-hero-serif text-[22px] leading-[1.15] text-[#211d18] sm:text-[25px]">
+                {activePhoto.caption}
+              </p>
+              <p className="mt-1 hidden font-hero-sans text-[12px] leading-[1.5] text-[#6b6355] sm:block">
+                {activePhoto.alt}
+              </p>
+            </div>
           </Cambio.Popup>
         </Cambio.Portal>
       </Cambio.Root>
