@@ -33,21 +33,24 @@ export default function PillButton({
 
   const classes = `${baseStyles} ${variantStyles} ${className}`.trim();
 
+  const isExternal = Boolean(href && /^(?:https?:|mailto:)/.test(href));
+  const opensNewTab = Boolean(href && /^https?:/.test(href));
+
   const { ref: prefetchRef, onFocus: prefetchFocus, onTouchStart: prefetchTouch } =
     useTrajectoryPrefetch<HTMLAnchorElement>(
       () => {
-        if (href && !external) prefetchRoute(href);
+        if (href && !external && !isExternal) prefetchRoute(href);
       },
-      { enabled: Boolean(href && !external) },
+      { enabled: Boolean(href && !external && !isExternal) },
     );
 
   if (href) {
-    if (external) {
+    if (external || isExternal) {
       return (
         <a
           href={href}
-          target="_blank"
-          rel="noopener noreferrer"
+          target={opensNewTab ? "_blank" : undefined}
+          rel={opensNewTab ? "noopener noreferrer" : undefined}
           aria-label={ariaLabel}
           data-cuelume-press="page"
           onClick={onClick}

@@ -17,7 +17,7 @@ export const gigBladesDetails = {
       "Plataforma integral diseñada especialmente para DJs y artistas de música electrónica y urbana. Permite a los DJs tener su propio sitio web profesional con sistema de reservas (bookings), gestión de eventos, integración de redes y sets de música, panel de administración (app.gigblades.com) y hosting optimizado de alta velocidad.",
     overview:
       "Infraestructura digital especializada para DJs, centralizando bookings, biografía, sets y contacto en una sola plataforma profesional.",
-    role: "Líder de Proyecto · Arquitectura & Desarrollo Full-Stack · UI/UX",
+    role: "Líder de Proyecto, Arquitectura & Desarrollo Full-Stack, UI/UX",
     stack: ["Next.js", "React 19", "TypeScript", "Tailwind CSS", "Turbopack", "Node.js"],
     objective:
       "Proveer a DJs y productores una presencia web profesional e independiente con dominio propio, sistema de bookings integrado y panel de autogestión sin fricción técnica.",
@@ -70,7 +70,7 @@ export const gigBladesDetails = {
       "A comprehensive web platform tailor-made for DJs and electronic/urban music artists. It enables DJs to launch their own professional website with a seamless booking engine, tour date management, music set showcases, an intuitive dashboard (app.gigblades.com), and high-speed hosting.",
     overview:
       "Dedicated digital infrastructure for DJs, unifying bookings, bio, music sets, and direct promoter contact into one professional platform.",
-    role: "Project Lead · Full-Stack Architecture & Development · UI/UX",
+    role: "Project Lead, Full-Stack Architecture & Development, UI/UX",
     stack: ["Next.js", "React 19", "TypeScript", "Tailwind CSS", "Turbopack", "Node.js"],
     objective:
       "Equip DJs and producers with a standalone professional web presence with custom domain integration, built-in bookings, and effortless dashboard management.",

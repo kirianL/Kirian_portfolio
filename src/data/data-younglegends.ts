@@ -17,7 +17,7 @@ export const youngLegendsDetails = {
       "Una plataforma 'Premium' diseñada para consolidar al colectivo como un referente cultural, difundiendo la cultura del HipHop en Costa Rica y dignificando el trabajo de sus artistas.",
     overview:
       "Donde el arte se convierte en legado: transformación del esfuerzo individual en impacto cultural.",
-    role: "Diseño Full Stack · Desarrollo Web · Estrategia de Contenido",
+    role: "Diseño Full Stack, Desarrollo Web, Estrategia de Contenido",
     stack: ["React / Next.js", "TailwindCSS", "Framer Motion", "TypeScript"],
     objective:
       "Impulsar el arte urbano y consolidar al colectivo como un referente profesional, difundiendo la historia y el talento individual y grupal de sus artistas.",
@@ -73,7 +73,7 @@ export const youngLegendsDetails = {
       "A 'Premium' platform designed to consolidate the collective as a cultural benchmark, spreading HipHop culture in Costa Rica and dignifying the work of its artists.",
     overview:
       "Where art becomes legacy: transforming individual effort into cultural impact.",
-    role: "Full Stack Design · Web Development · Content Strategy",
+    role: "Full Stack Design, Web Development, Content Strategy",
     stack: ["React / Next.js", "TailwindCSS", "Framer Motion", "TypeScript"],
     objective:
       "Boost urban art and consolidate the collective as a professional benchmark, spreading the history and individual/group talent of its artists.",
@@ -130,7 +130,7 @@ export const youngLegendsDetails = {
       "Uma plataforma 'Premium' projetada para consolidar o coletivo como referência cultural, difundindo a cultura HipHop na Costa Rica e dignificando o trabalho de seus artistas.",
     overview:
       "Onde a arte se torna legado: transformação do esforço individual em impacto cultural.",
-    role: "Design Full Stack · Desenvolvimento Web · Estratégia de Conteúdo",
+    role: "Design Full Stack, Desenvolvimento Web, Estratégia de Conteúdo",
     stack: ["React / Next.js", "TailwindCSS", "Framer Motion", "TypeScript"],
     objective:
       "Impulsionar a arte urbana e consolidar o coletivo como referência profissional, difundindo a história e o talento individual e grupal de seus artistas.",

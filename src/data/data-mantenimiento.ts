@@ -14,7 +14,7 @@ export const mantenimientoDetails = {
       "Plataforma web diseñada para centralizar, priorizar y dar seguimiento a solicitudes de mantenimiento interno, optimizando los tiempos de respuesta y la trazabilidad operativa.",
     overview:
       "Herramienta interna para la recepción, asignación y resolución de reportes de mantenimiento.",
-    role: "Diseño UX/UI · Desarrollo Full-Stack",
+    role: "Diseño UX/UI, Desarrollo Full-Stack",
     stack: ["Next.js", "React", "TypeScript", "Tailwind CSS"],
     objective:
       "Centralizar las solicitudes de mantenimiento interno en una interfaz ágil y clara para facilitar su seguimiento hasta la resolución.",
@@ -35,7 +35,7 @@ export const mantenimientoDetails = {
       "Web platform designed to centralize, prioritize, and track internal maintenance requests, optimizing response times and operational traceability.",
     overview:
       "Internal tool for receiving, assigning, and resolving maintenance tickets.",
-    role: "UX/UI Design · Full-Stack Development",
+    role: "UX/UI Design, Full-Stack Development",
     stack: ["Next.js", "React", "TypeScript", "Tailwind CSS"],
     objective:
       "Centralize internal maintenance requests in a fast, clear interface to streamline tracking through resolution.",

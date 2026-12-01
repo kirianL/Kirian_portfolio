@@ -9,6 +9,7 @@ import { workImageColor } from "@/data/workColors";
 import { getWorkSections } from "@/data/workSections";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { useTrajectoryPrefetch } from "@/lib/prefetch";
+import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { rememberScrollNow } from "@/lib/scrollMemory";
 import { projectItemListSchema } from "@/lib/seo";
 import { playSound } from "@/lib/sound";
@@ -42,6 +43,15 @@ function ProjectWorkCard({ item, isEs, index, onOpen }: ProjectWorkCardProps) {
   const fullTitle = isEs ? item.titleEs : item.title;
   const role = isEs ? item.roleEs : item.role;
   const [name, summary] = fullTitle.split(TITLE_SEPARATOR);
+  // Same entrance as the Home carousel: each card rises when it enters the
+  // viewport; a card in flight keeps its primed canvas instead of rising.
+  const riseRef = useRiseIn<HTMLElement>({
+    start: "view",
+    delay: 40 + index * 60,
+    distance: 16,
+    duration: 700,
+    disabled: isFlightTarget,
+  });
 
   const {
     ref: cardRef,
@@ -61,9 +71,17 @@ function ProjectWorkCard({ item, isEs, index, onOpen }: ProjectWorkCardProps) {
     { enabled: true },
   );
 
+  const mergedRef = React.useCallback(
+    (node: HTMLAnchorElement | null) => {
+      cardRef(node);
+      riseRef.current = node;
+    },
+    [cardRef, riseRef],
+  );
+
   return (
     <a
-      ref={cardRef}
+      ref={mergedRef as React.Ref<HTMLAnchorElement>}
       data-work-card=""
       href={to}
       onClick={(e) => onOpen(e, to)}
@@ -135,6 +153,25 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
 
   const [filter, setFilter] = useState<ArchiveFilter>("All");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const skipReveal = useMemo(() => false, []);
+
+  const titleRef = useLineReveal<HTMLHeadingElement>({
+    unit: "words",
+    mask: true,
+    start: "now",
+    delay: 40,
+    stagger: 55,
+    duration: 760,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
+  const subtitleRef = useRiseIn<HTMLParagraphElement>({
+    start: "now",
+    delay: 200,
+    distance: 8,
+    disabled: skipReveal,
+    bypassSessionGate: true,
+  });
 
   useDocumentMeta({
     title: isEs ? "Proyectos | Kirian Luna" : "Projects | Kirian Luna",
@@ -234,10 +271,10 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
       >
         <div className="bio-focus-scope bio-focus-scope--hero hero-responsive-scale relative z-10 w-full mx-auto px-6 sm:px-0 pb-4 sm:pb-6 flex flex-col">
           <div className="flex flex-col items-start">
-            <h1 className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]">
+            <h1 ref={titleRef} className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]">
               {isEs ? "Proyectos" : "Projects"}
             </h1>
-            <p className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]">
+            <p ref={subtitleRef} className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]">
               {isEs
                 ? "Trabajo seleccionado, productos digitales y sitios web."
                 : "Selected work, digital products, and websites."}

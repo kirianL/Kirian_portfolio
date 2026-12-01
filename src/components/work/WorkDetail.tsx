@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
 import { Cambio } from "cambio";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { WORK_ITEMS } from "@/components/home/SelectedWorkCarousel";
 import MetaBadges from "@/components/work/MetaBadges";
@@ -151,21 +151,28 @@ function WorkDetailView({ lang }: WorkDetailProps) {
   const cambioTransition = prefersReduced
     ? { duration: 0.01 }
     : { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.9 };
+  const slideTransition = prefersReduced
+    ? { duration: 0.01 }
+    : { duration: 0.3, ease: [0.23, 1, 0.32, 1] as const };
 
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
   const [openLightboxIndex, setOpenLightboxIndex] = useState<number | null>(
     null,
   );
+  const [activeLightboxIndex, setActiveLightboxIndex] = useState(0);
+  const [lightboxDirection, setLightboxDirection] = useState<-1 | 1>(1);
   const cambioOpenRef = useRef(false);
   const justClosedCambioAtRef = useRef(0);
   cambioOpenRef.current = openLightboxIndex !== null;
 
   // Cambio is fully controlled: every Root reports which section it belongs to,
-  // so a second Root opening (arrow keys, HUD next) replaces the first cleanly.
+  // so only the Root the visitor clicked is open at a time.
   const handleCambioOpenChange = useCallback(
     (index: number, nextOpen: boolean) => {
       if (nextOpen) {
         setOpenLightboxIndex(index);
+        setActiveLightboxIndex(index);
+        setLightboxDirection(1);
         return;
       }
       justClosedCambioAtRef.current = performance.now();
@@ -255,14 +262,16 @@ function WorkDetailView({ lang }: WorkDetailProps) {
     };
   }, [isLightboxOpen]);
 
-  // HUD stepping. The modal is rendered one Root per section, so switching the
-  // open index hands the shared animation to the neighbouring capture.
+  // HUD stepping. The open Root stays mounted and only the capture inside its
+  // popup changes, so the motion is a horizontal slide instead of the vertical
+  // morph that reopening a different trigger would produce.
   const stepLightbox = useCallback(
     (direction: -1 | 1) => {
-      setOpenLightboxIndex((current) => {
-        if (current === null || sections.length === 0) return current;
-        return (current + direction + sections.length) % sections.length;
-      });
+      if (sections.length === 0) return;
+      setLightboxDirection(direction);
+      setActiveLightboxIndex(
+        (current) => (current + direction + sections.length) % sections.length,
+      );
     },
     [sections.length],
   );
@@ -282,8 +291,9 @@ function WorkDetailView({ lang }: WorkDetailProps) {
         stepLightbox(-1);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", onKey, { capture: true });
   }, [openLightboxIndex, sections.length, stepLightbox]);
 
   if (!item) {
@@ -462,10 +472,29 @@ function WorkDetailView({ lang }: WorkDetailProps) {
               const shotHeight = isEs ? section.heightEs : section.heightEn;
               const shotVideo = isEs ? section.videoEs : section.videoEn;
               const ratio = section.width / shotHeight;
-              const prevIndex = (index - 1 + sections.length) % sections.length;
-              const nextIndex = (index + 1) % sections.length;
-              const prevSection = sections[prevIndex];
-              const nextSection = sections[nextIndex];
+              // The open Root stays mounted while stepping, so the popup keeps
+              // the frame of the capture that opened it and the active image
+              // letterboxes inside. That keeps every step horizontal.
+              const activeSection = sections[activeLightboxIndex] ?? section;
+              const activeShotSrc = isEs
+                ? activeSection.imageEs
+                : activeSection.imageEn;
+              const activeShotHeight = isEs
+                ? activeSection.heightEs
+                : activeSection.heightEn;
+              const activeShotVideo = isEs
+                ? activeSection.videoEs
+                : activeSection.videoEn;
+              const activeTitle = isEs
+                ? activeSection.titleEs
+                : activeSection.titleEn;
+              const activeWhy = isEs ? activeSection.whyEs : activeSection.whyEn;
+              const prevSection =
+                sections[
+                  (activeLightboxIndex - 1 + sections.length) % sections.length
+                ];
+              const nextSection =
+                sections[(activeLightboxIndex + 1) % sections.length];
 
               return (
                 <article
@@ -552,20 +581,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                         }}
                         className="cambio-work-hud pointer-events-none fixed inset-0 z-[1002] flex flex-col justify-between pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pl-[calc(1.25rem+env(safe-area-inset-left))] pr-[calc(1.25rem+env(safe-area-inset-right))] sm:px-8 sm:py-6"
                       >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0">
-                            <p className="font-hero-sans text-[11px] tabular-nums tracking-[0.08em] text-[#d1c5ad]">
-                              {String(index + 1).padStart(2, "0")}
-                              <span className="mx-1.5 text-[#f5f5f540]">/</span>
-                              <span className="text-[#f5f5f55c]">
-                                {String(sections.length).padStart(2, "0")}
-                              </span>
-                            </p>
-                            <p className="mt-1 truncate font-hero-sans text-[12.5px] leading-[17px] text-[#f5f5f5b0]">
-                              {sectionLabel}
-                            </p>
-                          </div>
-
+                        <div className="flex items-start justify-end gap-4">
                           <Cambio.Close
                             type="button"
                             aria-label={
@@ -588,47 +604,39 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                         </div>
 
                         {sections.length > 1 && (
-                          <div className="flex items-end justify-between gap-4">
+                          <div className="flex flex-1 items-center justify-between gap-4 py-4">
                             <button
                               type="button"
                               onClick={() => stepLightbox(-1)}
-                              aria-label={`${isEs ? "Ver sección" : "View section"} ${String(prevIndex + 1).padStart(2, "0")}: ${isEs ? prevSection.labelEs : prevSection.labelEn}`}
-                              className="pointer-events-auto inline-flex min-h-9 items-center gap-1.5 font-hero-sans text-[12px] text-[#f5f5f59e] transition-colors duration-150 hover:text-[#f5f5f5] active:scale-[0.96] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                              aria-label={`${isEs ? "Sección anterior" : "Previous section"}: ${isEs ? prevSection.labelEs : prevSection.labelEn}`}
+                              className="pointer-events-auto inline-flex h-12 w-12 cursor-pointer items-center justify-center text-[#f5f5f5c4] drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] transition-[color,transform] duration-200 hover:text-[#f5f5f5] active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
                             >
                               <svg
-                                className="h-3.5 w-3.5"
+                                className="h-6 w-6"
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="currentColor"
-                                strokeWidth="1.9"
+                                strokeWidth="1.7"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 aria-hidden="true"
                               >
                                 <path d="m15 18-6-6 6-6" />
                               </svg>
-                              {isEs ? "Anterior" : "Previous"}
                             </button>
-
-                            <p className="hidden font-hero-sans text-[11px] tracking-[0.02em] text-[#f5f5f54d] sm:block">
-                              {isEs
-                                ? "Arrastra o pulsa Esc para cerrar"
-                                : "Drag or press Esc to close"}
-                            </p>
 
                             <button
                               type="button"
                               onClick={() => stepLightbox(1)}
-                              aria-label={`${isEs ? "Ver sección" : "View section"} ${String(nextIndex + 1).padStart(2, "0")}: ${isEs ? nextSection.labelEs : nextSection.labelEn}`}
-                              className="pointer-events-auto inline-flex min-h-9 items-center gap-1.5 font-hero-sans text-[12px] text-[#f5f5f59e] transition-colors duration-150 hover:text-[#f5f5f5] active:scale-[0.96] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                              aria-label={`${isEs ? "Sección siguiente" : "Next section"}: ${isEs ? nextSection.labelEs : nextSection.labelEn}`}
+                              className="pointer-events-auto inline-flex h-12 w-12 cursor-pointer items-center justify-center text-[#f5f5f5c4] drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] transition-[color,transform] duration-200 hover:text-[#f5f5f5] active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
                             >
-                              {isEs ? "Siguiente" : "Next"}
                               <svg
-                                className="h-3.5 w-3.5"
+                                className="h-6 w-6"
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="currentColor"
-                                strokeWidth="1.9"
+                                strokeWidth="1.7"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
                                 aria-hidden="true"
@@ -649,38 +657,64 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                         }}
                       >
                         <Cambio.Title className="sr-only">
-                          {sectionTitle}
+                          {activeTitle}
                         </Cambio.Title>
                         <Cambio.Description className="sr-only">
-                          {why}
+                          {activeWhy}
                         </Cambio.Description>
-                        {shotVideo ? (
-                          <video
-                            src={shotVideo}
-                            poster={shotSrc}
-                            width={section.width}
-                            height={shotHeight}
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            preload="auto"
-                            aria-label={`${sectionTitle}, ${title}`}
-                            draggable={false}
-                            className="block h-full w-full object-contain select-none"
-                          />
-                        ) : (
-                          <img
-                            src={shotSrc}
-                            alt={`${sectionTitle}, ${title}`}
-                            width={section.width}
-                            height={shotHeight}
-                            fetchPriority="high"
-                            decoding="sync"
-                            draggable={false}
-                            className="block h-full w-full object-contain select-none"
-                          />
-                        )}
+                        <div className="relative h-full w-full overflow-hidden">
+                          <AnimatePresence initial={false}>
+                            {activeShotVideo ? (
+                              <motion.video
+                                key={activeSection.id}
+                                src={activeShotVideo}
+                                poster={activeShotSrc}
+                                width={activeSection.width}
+                                height={activeShotHeight}
+                                autoPlay
+                                loop
+                                muted
+                                playsInline
+                                preload="auto"
+                                aria-label={`${activeTitle}, ${title}`}
+                                draggable={false}
+                                initial={{
+                                  x: lightboxDirection * 48,
+                                  opacity: 0,
+                                }}
+                                animate={{ x: 0, opacity: 1 }}
+                                exit={{
+                                  x: lightboxDirection * -48,
+                                  opacity: 0,
+                                }}
+                                transition={slideTransition}
+                                className="absolute inset-0 block h-full w-full object-contain select-none"
+                              />
+                            ) : (
+                              <motion.img
+                                key={activeSection.id}
+                                src={activeShotSrc}
+                                alt={`${activeTitle}, ${title}`}
+                                width={activeSection.width}
+                                height={activeShotHeight}
+                                fetchPriority="high"
+                                decoding="sync"
+                                draggable={false}
+                                initial={{
+                                  x: lightboxDirection * 48,
+                                  opacity: 0,
+                                }}
+                                animate={{ x: 0, opacity: 1 }}
+                                exit={{
+                                  x: lightboxDirection * -48,
+                                  opacity: 0,
+                                }}
+                                transition={slideTransition}
+                                className="absolute inset-0 block h-full w-full object-contain select-none"
+                              />
+                            )}
+                          </AnimatePresence>
+                        </div>
                       </Cambio.Popup>
                     </Cambio.Portal>
                   </Cambio.Root>

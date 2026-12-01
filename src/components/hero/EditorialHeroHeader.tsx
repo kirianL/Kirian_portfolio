@@ -7,7 +7,7 @@ import { playPencilStroke, stopPencilStroke } from "@/lib/sound";
 
 export interface EditorialHeroHeaderProps {
   lang: "EN" | "ES";
-  active: "home" | "projects" | "labs" | "about";
+  active: "home" | "projects" | "labs" | "about" | "blog";
 }
 
 function isMobileViewport(): boolean {

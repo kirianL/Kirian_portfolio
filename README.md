@@ -1,56 +1,73 @@
-# Portfolio Maestro - Kirian Luna
+# Portfolio — Kirian Luna
 
-Este es un portafolio personal ultra moderno, rápido y profesional construido para un Ingeniero de Software.
+Portafolio personal de Kirian Luna (Software Engineer, Limón, Costa Rica). SPA construida con React 19, TypeScript, Vite 8 y Tailwind CSS v4.
 
-## 🚀 Tecnologías
+## Rutas
 
-- **Core**: React 18 + Vite + TypeScript
-- **Styling**: Tailwind CSS
-- **UI Components**: Magic UI (Dock, Text Animate, Light Rays)
-- **Animaciones**: Framer Motion
-- **Iconos**: Lucide React
-- **Tema**: Next Themes (Dark/Light mode)
+| Ruta | Contenido |
+| --- | --- |
+| `/` y `/es` | Home editorial: hero, trabajo seleccionado, trayectoria y open source |
+| `/projects` y `/es/projects` | Archivo de proyectos + caso de estudio (`/work/:slug`) |
+| `/experiments` y `/es/experimentos` | Labs: escenas interactivas de sprite stacking |
+| `/about` y `/es/about` | Sobre mí, ID card holográfica y galería de fotos |
 
-## 🛠️ Instalación y Uso
+Cualquier otra URL cae en `NotFoundPage`.
 
-### 1. Instalar dependencias
+## Stack
 
-```bash
-npm install
-```
+- **Core:** React 19, React Router 7, TypeScript, Vite 8.
+- **Estilos:** Tailwind CSS v4 (`src/styles/global.css`, `theme.css`, `colors.css`).
+- **Motion:** `motion`, Lenis, View Transitions API, Cambio (lightbox), `kugiri` (reveal de texto).
+- **UI propia:** `src/components/ui` (GridRevealImage, PillButton, SoundToggle, TransitionLink).
+- **Audio:** sintetizador procedural con Web Audio (`src/lib/sound.ts`, `cuelume`).
+- **Analytics:** Vercel Analytics, Speed Insights y PostHog (carga diferida tras el primer gesto).
 
-### 2. Correr en desarrollo
-
-```bash
-npm run dev
-```
-
-### 3. Construir para producción
+## Comandos
 
 ```bash
-npm run build
+npm install        # dependencias
+npm run dev        # servidor de desarrollo (puerto 4322)
+npm run build      # build de producción en dist/
+npm run preview    # sirve el build
+npm run typecheck  # tsc --noEmit
+npm run lint       # eslint
 ```
 
-## ⚙️ Personalización de Datos
+Scripts de mantenimiento:
 
-Toda la información del portafolio se encuentra centralizada en un solo archivo para facilitar su edición:
+```bash
+npm run fetch:contributions   # snapshot del calendario de GitHub
+npm run work:colors           # regenera src/data/workColors.ts
+```
 
-**Archivo**: `src/data/data.ts`
+## Estructura
 
-Puedes cambiar fácilmente:
+```text
+api/                     # funciones serverless (stats, github)
+public/                  # assets estáticos, CVs, llms.txt, agent instructions
+src/
+  App.tsx                # router + shell editorial persistente
+  pages/                 # HomePage, ProjectsPage, ExperimentsPage, AboutPage, NotFoundPage
+  components/
+    hero/                # CentralHero, EditorialHeroHeader, notas del bio
+    home/                # carrusel, trayectoria, open source
+    about/               # polaroid, ID card, shader holográfico
+    experiments/         # SpriteStackCanvas
+    work/                # WorkDetail y badges
+    ui/                  # primitivas compartidas
+  data/                  # diccionarios, proyectos, secciones y colores
+  lib/                   # sonido, reveal, view transitions, SEO, prefetch
+  styles/                # Tailwind + CSS global
+```
 
-- Nombre y título
-- Descripción "Sobre mí"
-- Lista de habilidades (Skills)
-- Experiencia laboral
-- Proyectos y stack tecnológico
-- Enlaces de contacto (Email, GitHub, LinkedIn)
+## Contenido y datos
 
-## ✨ Características
+- Copia y traducciones: `src/data/data.ts`.
+- Proyectos del carrusel: `src/components/home/SelectedWorkCarousel.tsx`.
+- Casos de estudio: `src/data/data-*.ts` y `src/data/workSections.ts`.
+- Fotos de About: `src/data/aboutPhotos.ts` + `public/images/about/`.
+- Labs: `public/experiments/<slug>/` (slices, materiales, normales y `rig.json`).
 
-- **Diseño Premium**: Estética tipo "product page" con efectos de glassmorphism y blur.
-- **Modo Oscuro/Claro**: Selector de tema funcional con persistencia.
-- **Navegación Fluida**: Scroll suave a secciones y barra de navegación inferior estilo macOS (Dock).
-- **Responsive**: Optimizado para dispositivos móviles, tablets y desktop.
-- **Performance**: Construido con Vite para una carga instantánea y optimizado con Framer Motion.
-- **SEO**: Estructura semántica y meta-tags configurados.
+## Deploy
+
+Vercel. `vercel.json` reescribe todas las rutas (excepto `/api/*`) a `index.html` y define cabeceras de caché y seguridad.

@@ -474,6 +474,7 @@ function BioLine({ text }: { text: string }) {
     delay: 40,
     stagger: 45,
     duration: 680,
+    bypassSessionGate: true,
   });
   return <p ref={ref}>{text}</p>;
 }
@@ -524,10 +525,9 @@ export default function CentralHero({
   const [gameIconColor, setGameIconColor] = useState("#ff4655");
   const [bioOpen, setBioOpen] = useState(false);
 
-  const skipReveal = React.useMemo(
-    () => heroRevealedOnce || isReturningFlight(),
-    [],
-  );
+  // Same choreography as Labs: the entrance always plays on every visit,
+  // on every device, so Home feels consistent with the rest of the site.
+  const skipReveal = React.useMemo(() => false, []);
   React.useEffect(() => {
     heroRevealedOnce = true;
   }, []);
@@ -543,6 +543,7 @@ export default function CentralHero({
     stagger: 55,
     duration: 760,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   // The opening line ends in the company link, and kugiri restores a block by
   // replacing its markup, so this one rises whole instead of being split.
@@ -552,30 +553,35 @@ export default function CentralHero({
     distance: 12,
     duration: 720,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const pronunciationRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 200,
     distance: 8,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const tickerRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 240,
     distance: 8,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const basedInRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 280,
     distance: 8,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const seeMoreRef = useRiseIn<HTMLButtonElement>({
     start: "now",
     delay: 390,
     distance: 8,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   // The first expanded line owns the Universidad Latina pencil word, so it
   // rises as a block when the panel opens instead of being split.
@@ -584,24 +590,28 @@ export default function CentralHero({
     distance: 10,
     duration: 700,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const lifeRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 430,
     distance: 10,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const githubRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 470,
     distance: 10,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const contactRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 510,
     distance: 10,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
   const ctaRef = useRiseIn<HTMLElement>({
     start: "now",
@@ -610,6 +620,7 @@ export default function CentralHero({
     selector: "a",
     stagger: 70,
     disabled: skipReveal,
+    bypassSessionGate: true,
   });
 
   const scopeRef = useRef<HTMLDivElement | null>(null);

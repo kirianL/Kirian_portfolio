@@ -18,10 +18,12 @@ import { Analytics } from "@vercel/analytics/react";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import EditorialHeroHeader from "@/components/hero/EditorialHeroHeader";
 import HomePage from "@/pages/HomePage";
-import WorkDetail from "@/components/work/WorkDetail";
+
+const WorkDetail = lazy(() => import("@/components/work/WorkDetail"));
 
 const ProjectsPage = lazy(() => import("@/pages/ProjectsPage"));
 const AboutPage = lazy(() => import("@/pages/AboutPage"));
+const BlogPage = lazy(() => import("@/pages/BlogPage"));
 const ExperimentsPage = lazy(() => import("@/pages/ExperimentsPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
@@ -322,14 +324,16 @@ export default function App() {
   }, [pathname, locationKey, navigationType]);
 
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
-  const heroActiveTab: "home" | "projects" | "labs" | "about" =
+  const heroActiveTab: "home" | "projects" | "labs" | "about" | "blog" =
     cleanPath.includes("/projects")
       ? "projects"
       : cleanPath.includes("/experiments") || cleanPath.includes("/experimentos")
         ? "labs"
         : cleanPath.includes("/about")
           ? "about"
-          : "home";
+          : cleanPath.includes("/blog")
+            ? "blog"
+            : "home";
 
   return (
     <>
@@ -376,6 +380,10 @@ export default function App() {
                 <Route path="/about/" element={<AboutPage lang="en" />} />
                 <Route path="/es/about" element={<AboutPage lang="es" />} />
                 <Route path="/es/about/" element={<AboutPage lang="es" />} />
+                <Route path="/blog" element={<BlogPage lang="en" />} />
+                <Route path="/blog/" element={<BlogPage lang="en" />} />
+                <Route path="/es/blog" element={<BlogPage lang="es" />} />
+                <Route path="/es/blog/" element={<BlogPage lang="es" />} />
                 <Route path="/experimentos" element={<ExperimentsPage lang="es" />} />
                 <Route path="/experimentos/" element={<ExperimentsPage lang="es" />} />
                 <Route path="/es/experimentos" element={<ExperimentsPage lang="es" />} />

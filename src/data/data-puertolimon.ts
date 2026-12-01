@@ -22,7 +22,7 @@ export const puertoLimonDetails = {
       "Plataforma web interactiva dedicada a documentar y presentar la historia, el patrimonio arquitectónico, la cultura viva, la gastronomía, el deporte y la naturaleza de Puerto Limón, desde una mirada local y respetuosa.",
     overview:
       "Un proyecto digital que conecta tecnología, memoria y comunidad.",
-    role: "Investigación histórica · Curaduría de contenido · Diseño UX/UI · Desarrollo web",
+    role: "Investigación histórica, Curaduría de contenido, Diseño UX/UI, Desarrollo web",
     stack: [
       "React / Next.js",
       "TailwindCSS",
@@ -84,7 +84,7 @@ export const puertoLimonDetails = {
     longDescription:
       "Interactive web and editorial platform preserving and disseminating the Afro-Caribbean identity of Puerto Limón, combining history, living culture, heritage architecture, gastronomy, sports, and nature in a single digital journey.",
     overview: "A digital project connecting technology, memory, and community.",
-    role: "Historical Research · Content Curation · UX/UI Design · Web Development",
+    role: "Historical Research, Content Curation, UX/UI Design, Web Development",
     stack: [
       "React / Next.js",
       "TailwindCSS",
@@ -147,7 +147,7 @@ export const puertoLimonDetails = {
       "Plataforma web interativa e editorial que preserva e difunde a identidade afro-caribenha de Puerto Limón, combinando história, cultura viva, arquitetura patrimonial, gastronomia, esporte e natureza em uma única jornada digital.",
     overview:
       "Um projeto digital que conecta tecnologia, memória e comunidade.",
-    role: "Pesquisa Histórica · Curadoria · Design UX/UI · Desenvolvimento Web",
+    role: "Pesquisa Histórica, Curadoria, Design UX/UI, Desenvolvimento Web",
     stack: [
       "React / Next.js",
       "TailwindCSS",

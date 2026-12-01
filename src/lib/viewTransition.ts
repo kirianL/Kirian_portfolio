@@ -32,7 +32,9 @@ export function isEditorialShellRoute(path: string): boolean {
     base === "/es/experiments" ||
     base === "/es/experimentos" ||
     base === "/about" ||
-    base === "/es/about"
+    base === "/es/about" ||
+    base === "/blog" ||
+    base === "/es/blog"
   );
 }
 

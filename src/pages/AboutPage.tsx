@@ -50,6 +50,8 @@ export default function AboutPage({ lang }: AboutPageProps) {
   });
 
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [slideDirection, setSlideDirection] = useState<-1 | 1>(1);
 
   // Same choreography as Labs and the home hero: the card, title and bio rise
   // in the order the eye travels down the column. Sections below the fold wait
@@ -189,17 +191,22 @@ export default function AboutPage({ lang }: AboutPageProps) {
   const handleOpenChange = useCallback((index: number, nextOpen: boolean) => {
     if (nextOpen) {
       setOpenIndex(index);
+      setActiveIndex(index);
+      setSlideDirection(1);
       return;
     }
     setOpenIndex((curr) => (curr === index ? null : curr));
   }, []);
 
+  // The open Root stays mounted while stepping, so the modal slides the photo
+  // horizontally instead of morphing back to another polaroid in the grid.
   const stepLightbox = useCallback(
     (direction: -1 | 1) => {
-      setOpenIndex((curr) => {
-        if (curr === null || photos.length === 0) return curr;
-        return (curr + direction + photos.length) % photos.length;
-      });
+      if (photos.length === 0) return;
+      setSlideDirection(direction);
+      setActiveIndex(
+        (curr) => (curr + direction + photos.length) % photos.length,
+      );
     },
     [photos.length],
   );
@@ -215,8 +222,9 @@ export default function AboutPage({ lang }: AboutPageProps) {
         stepLightbox(1);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () =>
+      window.removeEventListener("keydown", onKey, { capture: true });
   }, [openIndex, stepLightbox]);
 
   useEffect(() => {
@@ -273,12 +281,14 @@ export default function AboutPage({ lang }: AboutPageProps) {
     <AboutPolaroid
       key={photos[index].id}
       photo={photos[index]}
+      activePhoto={photos[activeIndex]}
+      direction={slideDirection}
       index={index}
       total={photos.length}
       open={openIndex === index}
       isEs={isEs}
-      prev={photos[(index - 1 + photos.length) % photos.length]}
-      next={photos[(index + 1) % photos.length]}
+      prev={photos[(activeIndex - 1 + photos.length) % photos.length]}
+      next={photos[(activeIndex + 1) % photos.length]}
       onOpenChange={handleOpenChange}
       onStep={stepLightbox}
       eager={false}

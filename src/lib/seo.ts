@@ -31,45 +31,11 @@ export function withTrailingSlash(path: string): string {
 }
 
 /**
- * Blog posts use translated slugs, so they cannot be derived by prefixing
- * `/es` to the English path. Keep the mapping in one place.
+ * Language alternates for pages that share the same slug.
+ *
+ * Every route in this portfolio exists in both languages under `/es`, so the
+ * counterpart URL can be derived by prefixing the locale segment.
  */
-export const blogAlternates: Record<
-  string,
-  { en: string; es: string }
-> = {
-  "digitalizing-a-cultural-identity": {
-    en: "/blog/digitalizing-a-cultural-identity/",
-    es: "/es/blog/digitalizar-una-identidad-cultural/",
-  },
-  "design-systems-that-scale": {
-    en: "/blog/design-systems-that-scale/",
-    es: "/es/blog/sistemas-de-diseno-que-escalan/",
-  },
-  "web-performance-beyond-lighthouse": {
-    en: "/blog/web-performance-beyond-lighthouse/",
-    es: "/es/blog/rendimiento-web-mas-alla-de-lighthouse/",
-  },
-  "pragmatic-software-architecture": {
-    en: "/blog/pragmatic-software-architecture/",
-    es: "/es/blog/arquitectura-de-software-pragmatica/",
-  },
-  "micro-interactions-with-purpose": {
-    en: "/blog/micro-interactions-with-purpose/",
-    es: "/es/blog/micro-interacciones-con-proposito/",
-  },
-};
-
-export function resolveBlogAlternates(pathname: string) {
-  const clean = withTrailingSlash(pathname);
-  for (const pair of Object.values(blogAlternates)) {
-    if (clean === pair.en) return { en: pair.en, es: pair.es };
-    if (clean === pair.es) return { en: pair.en, es: pair.es };
-  }
-  return undefined;
-}
-
-/** Default language alternates for pages that share the same slug. */
 export function defaultAlternates(pathname: string) {
   const clean = pathname.replace(/^\/es(?=\/|$)/, "") || "/";
   const en = withTrailingSlash(clean);
@@ -78,19 +44,18 @@ export function defaultAlternates(pathname: string) {
 }
 
 /**
- * Language alternates for any page.
- *
- * Blog posts use translated slugs and a post may only exist in one language,
- * so we must never guess the counterpart URL (that would advertise a 404).
+ * Routes whose English and Spanish slugs differ, so the counterpart URL cannot
+ * be derived by prefixing `/es`.
  */
-export function resolveAlternates(pathname: string): { en?: string; es?: string } {
-  const blogPair = resolveBlogAlternates(pathname);
-  if (blogPair) return blogPair;
+const translatedSlugs: Record<string, { en: string; es: string }> = {
+  experiments: { en: "/experiments/", es: "/es/experimentos/" },
+  experimentos: { en: "/experiments/", es: "/es/experimentos/" },
+};
 
-  if (/^\/(?:es\/)?blog\/[^/]+\/?$/.test(pathname)) {
-    const self = withTrailingSlash(pathname);
-    return self.startsWith("/es/") ? { es: self } : { en: self };
-  }
+export function resolveAlternates(pathname: string): { en?: string; es?: string } {
+  const clean = pathname.replace(/^\/es(?=\/|$)/, "").replace(/^\/+|\/+$/g, "");
+  const translated = translatedSlugs[clean];
+  if (translated) return translated;
 
   return defaultAlternates(pathname);
 }
@@ -100,10 +65,10 @@ export type BreadcrumbItem = { name: string; path: string };
 const breadcrumbLabels: Record<string, { en: string; es: string }> = {
   "/": { en: "Home", es: "Inicio" },
   "/about": { en: "About", es: "Sobre mí" },
-  "/projects": { en: "Projects", es: "Proyectos" },
   "/blog": { en: "Blog", es: "Blog" },
-  "/contact": { en: "Contact", es: "Contacto" },
-  "/privacy": { en: "Privacy", es: "Privacidad" },
+  "/projects": { en: "Projects", es: "Proyectos" },
+  "/experiments": { en: "Labs", es: "Labs" },
+  "/experimentos": { en: "Labs", es: "Labs" },
 };
 
 export function defaultBreadcrumbs(
@@ -246,7 +211,7 @@ export const professionalServiceSchema = {
   "@type": "ProfessionalService",
   "@id": SERVICE_ID,
   name: "Kirian Luna — Software Engineering Services",
-  url: absoluteUrl("/contact/"),
+  url: absoluteUrl("/about/"),
   image: absoluteUrl("/OG/KirianLunaOG.png"),
   description:
     "Full-stack web engineering, backend and database architecture, performance audits, and accessible UI/UX implementation for companies and founders.",
@@ -328,7 +293,7 @@ export const projects: ProjectSummary[] = [
       "SaaS web platform for DJs with bookings, a self-managed dashboard, hosting and custom club themes.",
     url: "https://www.gigblades.com",
     year: "2026",
-    role: "Project Lead · Full-Stack Architecture & Development · UI/UX",
+    role: "Project Lead, Full-Stack Architecture & Development, UI/UX",
     stack: ["Next.js", "React 19", "TypeScript", "Tailwind CSS", "Node.js"],
   },
   {
@@ -338,7 +303,7 @@ export const projects: ProjectSummary[] = [
       "Interactive editorial platform preserving the Afro-Caribbean identity of Puerto Limón, Costa Rica.",
     url: "https://archivopuertolimon.vercel.app/",
     year: "2025-2026",
-    role: "Research · Content Curation · UX/UI · Web Development",
+    role: "Research, Content Curation, UX/UI, Web Development",
     stack: ["Next.js", "TailwindCSS", "Framer Motion", "Leaflet"],
   },
   {
@@ -348,7 +313,7 @@ export const projects: ProjectSummary[] = [
       "Web system for managing and resolving internal maintenance requests.",
     url: "https://procesosing.vercel.app/",
     year: "2026",
-    role: "UX/UI Design · Full-Stack Development",
+    role: "UX/UI Design, Full-Stack Development",
     stack: ["Next.js", "React", "TypeScript", "Tailwind CSS"],
   },
   {
@@ -358,7 +323,7 @@ export const projects: ProjectSummary[] = [
       "Web platform for a residential real-estate project, focused on property visualization and conversion.",
     url: "https://landind-page-brisas-del-rio.vercel.app/",
     year: "2024-2025",
-    role: "Full-Stack Design · Web Development",
+    role: "Full-Stack Design, Web Development",
     stack: ["Next.js", "TailwindCSS", "Framer Motion"],
   },
   {
@@ -368,7 +333,7 @@ export const projects: ProjectSummary[] = [
       "Digital platform for an urban art collective, built to consolidate its cultural legacy.",
     url: "https://landing-young-legends-web.vercel.app/en",
     year: "2024",
-    role: "Full-Stack Design · Web Development · Content Strategy",
+    role: "Full-Stack Design, Web Development, Content Strategy",
     stack: ["Next.js", "TailwindCSS", "Framer Motion", "TypeScript"],
   },
   {
@@ -378,7 +343,7 @@ export const projects: ProjectSummary[] = [
       "High-impact music label landing page with a cinematic, brutalist aesthetic and performance-first build.",
     url: "https://ultimatemediaproductions.com",
     year: "2024",
-    role: "UI/UX Design · Frontend Development · Optimization",
+    role: "UI/UX Design, Frontend Development, Optimization",
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "Supabase"],
   },
 ];

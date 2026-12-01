@@ -20,7 +20,7 @@ export const brisasDelRioDetails = {
       "Una solución digital integral diseñada para presentar y gestionar la información del proyecto inmobiliario Brisas del Rio, enfocada en la experiencia del usuario y la conversión.",
     overview:
       "Proyecto web enfocado en la visualización de propiedades y entorno natural.",
-    role: "Diseño Full Stack · Desarrollo Web",
+    role: "Diseño Full Stack, Desarrollo Web",
     stack: ["React / Next.js", "TailwindCSS", "Framer Motion"],
     objective:
       "Crear una presencia digital sólida para Brisas del Rio, facilitando la visualización de los lotes y la conexión con potenciales clientes.",
@@ -70,7 +70,7 @@ export const brisasDelRioDetails = {
       "A comprehensive digital solution designed to present and manage information for the Brisas del Rio real estate project, focused on user experience and conversion.",
     overview:
       "Web project focused on property visualization and natural environment.",
-    role: "Full Stack Design · Web Development",
+    role: "Full Stack Design, Web Development",
     stack: ["React / Next.js", "TailwindCSS", "Framer Motion"],
     objective:
       "Create a solid digital presence for Brisas del Rio, facilitating lot visualization and connection with potential clients.",
@@ -116,7 +116,7 @@ export const brisasDelRioDetails = {
       "Uma solução digital abrangente projetada para apresentar e gerenciar informações do projeto imobiliário Brisas del Rio, focada na experiência do usuário e conversão.",
     overview:
       "Projeto web focado na visualização de propriedades e ambiente natural.",
-    role: "Design Full Stack · Desenvolvimento Web",
+    role: "Design Full Stack, Desenvolvimento Web",
     stack: ["React / Next.js", "TailwindCSS", "Framer Motion"],
     objective:
       "Criar uma presença digital sólida para o Brisas del Rio, facilitando a visualização dos lotes e a conexão com potenciais clientes.",

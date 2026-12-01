@@ -4,7 +4,7 @@ import { prefetchRoute, useTrajectoryPrefetch } from "@/lib/prefetch";
 
 export interface HeroNavLinksProps {
   lang: "EN" | "ES";
-  active?: "home" | "projects" | "labs" | "about";
+  active?: "home" | "projects" | "labs" | "about" | "blog";
 }
 
 const baseLinkClass =
@@ -19,6 +19,7 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
   const projectsHref = isEs ? "/es/projects" : "/projects";
   const labsHref = isEs ? "/es/experimentos" : "/experiments";
   const aboutHref = isEs ? "/es/about" : "/about";
+  const blogHref = isEs ? "/es/blog" : "/blog";
 
   const {
     ref: projectsRef,
@@ -45,6 +46,15 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
   } = useTrajectoryPrefetch<HTMLAnchorElement>(
     () => prefetchRoute(aboutHref),
     { hitSlop: 24, enabled: active !== "about" },
+  );
+
+  const {
+    ref: blogRef,
+    onFocus: onBlogFocus,
+    onTouchStart: onBlogTouch,
+  } = useTrajectoryPrefetch<HTMLAnchorElement>(
+    () => prefetchRoute(blogHref),
+    { hitSlop: 24, enabled: active !== "blog" },
   );
 
   const scrollPageTop = () => {
@@ -124,6 +134,18 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
         className={`${baseLinkClass} ${active === "about" ? activeClass : inactiveClass}`}
       >
         {isEs ? "Sobre mí" : "About"}
+      </TransitionLink>
+
+      <TransitionLink
+        to={blogHref}
+        ref={blogRef as React.Ref<HTMLAnchorElement>}
+        onFocus={onBlogFocus}
+        onTouchStart={onBlogTouch}
+        data-cuelume-press="page"
+        aria-current={active === "blog" ? "page" : undefined}
+        className={`${baseLinkClass} ${active === "blog" ? activeClass : inactiveClass}`}
+      >
+        {isEs ? "Blog" : "Blog"}
       </TransitionLink>
     </nav>
   );

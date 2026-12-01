@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Cambio } from "cambio";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { AboutPhotoSource } from "@/data/aboutPhotos";
 
 export type AboutPhotoView = Omit<AboutPhotoSource, "alt" | "caption"> & {
@@ -16,6 +16,8 @@ export type PieceStyle = CSSProperties & {
 
 interface AboutPolaroidProps {
   photo: AboutPhotoView;
+  activePhoto: AboutPhotoView;
+  direction: -1 | 1;
   index: number;
   total: number;
   open: boolean;
@@ -29,10 +31,10 @@ interface AboutPolaroidProps {
   className?: string;
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 export default function AboutPolaroid({
   photo,
+  activePhoto,
+  direction,
   index,
   total,
   open,
@@ -48,6 +50,11 @@ export default function AboutPolaroid({
   const transition = prefersReduced
     ? { duration: 0.01 }
     : { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.9 };
+  const slideTransition = prefersReduced
+    ? { duration: 0.01 }
+    : { duration: 0.3, ease: [0.23, 1, 0.32, 1] as const };
+  // The frame follows the polaroid that opened the lightbox, so stepping keeps
+  // the box still and only the photo slides horizontally inside it.
   const ratio = photo.width / photo.height;
 
   return (
@@ -94,18 +101,7 @@ export default function AboutPolaroid({
             transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
             className="cambio-about-hud pointer-events-none fixed inset-0 z-[1002] flex flex-col justify-between pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pl-[calc(1.25rem+env(safe-area-inset-left))] pr-[calc(1.25rem+env(safe-area-inset-right))] sm:px-8 sm:py-6"
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] tabular-nums tracking-[0.14em] text-[#d1c5ad]">
-                  {pad(index + 1)}
-                  <span className="mx-1.5 text-[#f5f5f540]">/</span>
-                  <span className="text-[#f5f5f55c]">{pad(total)}</span>
-                </p>
-                <p className="mt-1 truncate font-hero-sans text-[12px] text-[#f5f5f5a0]">
-                  {photo.meta}
-                </p>
-              </div>
-
+            <div className="flex items-start justify-end gap-4">
               <Cambio.Close
                 type="button"
                 aria-label={isEs ? "Cerrar foto" : "Close photo"}
@@ -125,59 +121,49 @@ export default function AboutPolaroid({
               </Cambio.Close>
             </div>
 
-            <div className="flex items-end justify-between gap-5">
-              <div className="min-w-0">
-                <p className="font-hero-serif text-[22px] leading-[1.15] text-[#ece4d3] sm:text-[25px]">
-                  {photo.caption}
-                </p>
-                <p className="mt-1 hidden max-w-[42ch] truncate font-hero-sans text-[12px] leading-[1.5] text-[#f5f5f566] sm:block">
-                  {photo.alt}
-                </p>
-              </div>
+            {total > 1 && (
+              <div className="flex flex-1 items-center justify-between gap-4 py-4">
+                <button
+                  type="button"
+                  onClick={() => onStep(-1)}
+                  aria-label={`${isEs ? "Foto anterior" : "Previous photo"}: ${prev.caption}`}
+                  className="pointer-events-auto inline-flex h-12 w-12 cursor-pointer items-center justify-center text-[#f5f5f5c4] drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] transition-[color,transform] duration-200 hover:text-[#f5f5f5] active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                >
+                  <svg
+                    className="h-6 w-6"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
 
-              {total > 1 && (
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onStep(-1)}
-                    aria-label={`${isEs ? "Foto anterior" : "Previous photo"}: ${prev.caption}`}
-                    className="pointer-events-auto relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#f5f5f5a6] ring-1 ring-white/[0.12] transition-[background-color,color,transform] duration-200 after:absolute after:-inset-2 after:content-[''] hover:bg-white/[0.08] hover:text-[#f5f5f5] active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad]"
+                <button
+                  type="button"
+                  onClick={() => onStep(1)}
+                  aria-label={`${isEs ? "Siguiente foto" : "Next photo"}: ${next.caption}`}
+                  className="pointer-events-auto inline-flex h-12 w-12 cursor-pointer items-center justify-center text-[#f5f5f5c4] drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] transition-[color,transform] duration-200 hover:text-[#f5f5f5] active:scale-[0.92] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d1c5ad]"
+                >
+                  <svg
+                    className="h-6 w-6"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
                   >
-                    <svg
-                      className="h-4 w-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m15 18-6-6 6-6" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onStep(1)}
-                    aria-label={`${isEs ? "Siguiente foto" : "Next photo"}: ${next.caption}`}
-                    className="pointer-events-auto relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-[#f5f5f5a6] ring-1 ring-white/[0.12] transition-[background-color,color,transform] duration-200 after:absolute after:-inset-2 after:content-[''] hover:bg-white/[0.08] hover:text-[#f5f5f5] active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad]"
-                  >
-                    <svg
-                      className="h-4 w-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m9 18 6-6-6-6" />
-                    </svg>
-                  </button>
-                </div>
-              )}
-            </div>
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              </div>
+            )}
           </motion.div>
 
           <Cambio.Popup
@@ -189,19 +175,34 @@ export default function AboutPolaroid({
                 : `min(90vw, 1080px, calc(70svh * ${ratio}))`,
             }}
           >
+            <Cambio.Title className="sr-only">
+              {activePhoto.caption}
+            </Cambio.Title>
+            <Cambio.Description className="sr-only">
+              {activePhoto.alt}
+            </Cambio.Description>
             <span
-              className="block w-full overflow-hidden rounded-[2px] bg-[#141414]"
-              style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+              className="relative block w-full overflow-hidden rounded-[2px] bg-[#ede9e0]"
+              style={{
+                aspectRatio: `${photo.width} / ${photo.height}`,
+              }}
             >
-              <img
-                src={photo.src}
-                alt={photo.alt}
-                width={photo.width}
-                height={photo.height}
-                decoding="async"
-                draggable={false}
-                className="block h-full w-full object-cover"
-              />
+              <AnimatePresence initial={false}>
+                <motion.img
+                  key={activePhoto.id}
+                  src={activePhoto.src}
+                  alt={activePhoto.alt}
+                  width={activePhoto.width}
+                  height={activePhoto.height}
+                  decoding="async"
+                  draggable={false}
+                  initial={{ x: direction * 48, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: direction * -48, opacity: 0 }}
+                  transition={slideTransition}
+                  className="absolute inset-0 block h-full w-full object-contain"
+                />
+              </AnimatePresence>
             </span>
           </Cambio.Popup>
         </Cambio.Portal>

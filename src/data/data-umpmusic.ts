@@ -17,7 +17,7 @@ export const umpMusicDetails = {
       "La plataforma sirve como el punto central de presentación para la marca, sus artistas, noticias y enlaces a redes sociales. Se busca una estética 'premium/brutalist' que refleje la identidad urbana y moderna del sello discográfico.",
     overview:
       "Punto central de presentación para la marca, priorizando la conversión de visitantes en seguidores y una experiencia inmersiva.",
-    role: "Diseño UI/UX · Desarrollo Frontend · Optimización",
+    role: "Diseño UI/UX, Desarrollo Frontend, Optimización",
     stack: ["Next.js 16", "TypeScript", "Tailwind CSS", "Supabase"],
     objective:
       "Crear una landing page de alto impacto visual y rendimiento optimizado, priorizando la conversión y ofreciendo una experiencia inmersiva tanto en móvil como en escritorio.",
@@ -70,7 +70,7 @@ export const umpMusicDetails = {
       "The platform serves as the central hub for the brand, showcasing its artists, news, and social links. It features a 'premium/brutalist' aesthetic that mirrors the record label's modern, urban identity.",
     overview:
       "A central hub for the brand, prioritizing the conversion of visitors into followers through an immersive experience.",
-    role: "UI/UX Design · Frontend Development · Optimization",
+    role: "UI/UX Design, Frontend Development, Optimization",
     stack: ["Next.js 16", "TypeScript", "Tailwind CSS", "Supabase"],
     objective:
       "To create a visually striking, high-performance landing page that prioritizes conversion and delivers an immersive experience across both mobile and desktop devices.",
@@ -123,7 +123,7 @@ export const umpMusicDetails = {
       "A plataforma serve como o hub central da marca, apresentando seus artistas, notícias e links sociais. Busca-se uma estética 'premium/brutalista' que reflita a identidade urbana e moderna da gravadora.",
     overview:
       "Hub central de apresentação da marca, priorizando a conversão de visitantes em seguidores e uma experiência imersiva.",
-    role: "Design UI/UX · Desenvolvimento Frontend · Otimização",
+    role: "Design UI/UX, Desenvolvimento Frontend, Otimização",
     stack: ["Next.js 16", "TypeScript", "Tailwind CSS", "Supabase"],
     objective:
       "Criar uma landing page de visual impactante e desempenho otimizado, priorizando a conversão e oferecendo uma experiência imersiva tanto em mobile quanto desktop.",
