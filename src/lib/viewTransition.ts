@@ -31,6 +31,10 @@ export function isEditorialShellRoute(path: string): boolean {
     base === "/experimentos" ||
     base === "/es/experiments" ||
     base === "/es/experimentos" ||
+    base === "/experiments/voxel-art" ||
+    base === "/experimentos/voxel-art" ||
+    base === "/es/experiments/voxel-art" ||
+    base === "/es/experimentos/voxel-art" ||
     base === "/about" ||
     base === "/es/about" ||
     base === "/blog" ||

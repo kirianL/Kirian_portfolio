@@ -27,6 +27,9 @@ function getRouteLoader(key: string): (() => Promise<unknown>) | null {
   if (key === "/experiments" || key === "/experimentos") {
     return () => import("@/pages/ExperimentsPage");
   }
+  if (key === "/experiments/voxel-art" || key === "/experimentos/voxel-art") {
+    return () => import("@/pages/ExperimentsPage");
+  }
   return null;
 }
 

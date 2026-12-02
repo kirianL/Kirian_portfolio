@@ -1717,18 +1717,7 @@ html.dark .cr-branch-svg {
 
 /* Minimalist high-contrast text selection */
 ::selection {
-  background-color: rgba(0, 133, 255, 0.16);
-  color: #09090b;
-}
-
-.dark ::selection {
-  background-color: rgba(209, 197, 173, 0.24);
-  color: #ffffff;
-}
-
-.bio-focus-scope--hero ::selection,
-main[class*="bg-[#0a0a0a]"] ::selection {
-  background-color: rgba(209, 197, 173, 0.24);
+  background-color: rgba(209, 197, 173, 0.28);
   color: #ffffff;
 }
 

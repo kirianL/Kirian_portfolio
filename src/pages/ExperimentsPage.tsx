@@ -1,11 +1,14 @@
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import SpriteStackCanvas, {
   type ChromaMode,
   type ExperimentId,
   type LightingMode,
   type TimeOfDay,
 } from "@/components/experiments/SpriteStackCanvas";
+import TransitionLink from "@/components/ui/TransitionLink";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
@@ -20,6 +23,44 @@ interface ExperimentsPageProps {
  * later in the session lands at rest.
  */
 let labsRevealedOnce = false;
+
+type LabCategoryId = "voxel-art";
+
+interface LabCategory {
+  id: LabCategoryId;
+  label: string;
+  accent: string;
+  href: string;
+  items: Array<{ id: ExperimentId; label: string }>;
+}
+
+function FolderGlyph({ open, accent }: { open: boolean; accent: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 16"
+      fill="none"
+      aria-hidden="true"
+      className="h-3.5 w-4 shrink-0 transition-colors duration-200"
+      style={{ color: open ? accent : "rgba(245, 245, 245, 0.45)" }}
+    >
+      <path
+        d="M1.5 3.25C1.5 2.28 2.28 1.5 3.25 1.5H7.1c.46 0 .9.18 1.23.51l1.02 1.02c.19.19.44.3.71.3h6.69c.97 0 1.75.78 1.75 1.75v7.67c0 .97-.78 1.75-1.75 1.75H3.25c-.97 0-1.75-.78-1.75-1.75V3.25Z"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+        fill={open ? "currentColor" : "none"}
+        fillOpacity={open ? 0.14 : 0}
+      />
+      <path
+        d={open ? "M2.5 6.5h15" : "M1.5 5.5h17"}
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinecap="round"
+        className="transition-all duration-200"
+      />
+    </svg>
+  );
+}
 
 const LIGHTING_ORDER: LightingMode[] = ["neon", "studio", "flat"];
 const TIME_MODE_ORDER: Array<"auto" | TimeOfDay> = ["auto", "day", "sunset", "night"];
@@ -48,16 +89,33 @@ function getCostaRicaTimeState(): { label: string; period: TimeOfDay } {
 
 export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   const isEs = lang === "es";
+  const { pathname } = useLocation();
+
+  const labsPath = isEs ? "/es/experimentos" : "/experiments";
+  const voxelArtPath = isEs
+    ? "/es/experimentos/voxel-art"
+    : "/experiments/voxel-art";
+  const isVoxelArt = /\/voxel-art\/?$/.test(pathname);
+  const openCategory: LabCategoryId | null = isVoxelArt ? "voxel-art" : null;
 
   useDocumentMeta({
-    title: isEs ? "Experimentos | Kirian Luna" : "Experiments | Kirian Luna",
-    description: isEs
-      ? "Experimentos visuales en 3D con sprite stacking articulado: PlayStation 1 + Hotline Miami, Black Star Line (Puerto Limón), Razer Ornata V3 X y Setup de César."
-      : "Interactive 3D articulated sprite stacking experiments: PlayStation 1 + Hotline Miami, Black Star Line (Puerto Limón), Razer Ornata V3 X and César's Setup.",
+    title: isVoxelArt
+      ? "Voxel Art | Kirian Luna"
+      : isEs
+        ? "Experimentos | Kirian Luna"
+        : "Experiments | Kirian Luna",
+    description: isVoxelArt
+      ? isEs
+        ? "Cuatro experimentos de voxel art con sprite stacking articulado: PlayStation 1 + Hotline Miami, Black Star Line, Razer Ornata V3 X y el setup de César."
+        : "Four voxel art experiments built with articulated sprite stacking: PlayStation 1 + Hotline Miami, Black Star Line, Razer Ornata V3 X and César's setup."
+      : isEs
+        ? "Un laboratorio para lo que aún no encaja: pruebas, prototipos y ocurrencias que a veces funcionan."
+        : "A lab for whatever doesn't fit yet: tests, prototypes and ideas that sometimes work.",
     lang,
     noindex: true,
   });
 
+  const reducedMotion = useReducedMotion() ?? false;
   const [experiment, setExperiment] = useState<ExperimentId>("ps1");
   const [autoRotate, setAutoRotate] = useState(true);
   const [exploded, setExploded] = useState(false);
@@ -86,27 +144,10 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
     disabled: skipReveal,
     bypassSessionGate: true,
   });
-  const selectorRef = useRiseIn<HTMLElement>({
+  const selectorRef = useRiseIn<HTMLDivElement>({
     start: "now",
     delay: 240,
     distance: 8,
-    disabled: skipReveal,
-    bypassSessionGate: true,
-  });
-  const stageRef = useRiseIn<HTMLDivElement>({
-    start: "now",
-    delay: 330,
-    distance: 14,
-    duration: 720,
-    disabled: skipReveal,
-    bypassSessionGate: true,
-  });
-  const controlsRef = useRiseIn<HTMLDivElement>({
-    start: "now",
-    delay: 430,
-    distance: 8,
-    selector: "button",
-    stagger: 28,
     disabled: skipReveal,
     bypassSessionGate: true,
   });
@@ -164,23 +205,27 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
     timeSetting === "auto" ? crTime.period : timeSetting;
 
   const subtitle =
-    experiment === "black-star-line"
-      ? bslFire
-        ? isEs
-          ? "Black Star Line (1922 - 2016) / Incendio del 29 de abril"
-          : "Black Star Line (1922 - 2016) / Fire of April 29"
-        : "Black Star Line (1922) / Puerto Limón"
-      : experiment === "ornata"
-        ? "Razer Ornata V3 X / Chroma 1-Zone"
-        : experiment === "cesar-setup"
-          ? cesarNight
-            ? isEs
-              ? "Setup de César / Noche RGB"
-              : "César's Setup / Night RGB"
-            : isEs
-              ? "Setup de César / Diorama 3D"
-              : "César's Setup / 3D Diorama"
-          : "PlayStation 1 & Hotline Miami";
+    openCategory === null
+      ? isEs
+        ? "Un laboratorio para lo que aún no encaja: pruebas, prototipos y ocurrencias que a veces funcionan."
+        : "A lab for whatever doesn't fit yet: tests, prototypes and ideas that sometimes work."
+      : experiment === "black-star-line"
+        ? bslFire
+          ? isEs
+            ? "Black Star Line (1922 - 2016) / Incendio del 29 de abril"
+            : "Black Star Line (1922 - 2016) / Fire of April 29"
+          : "Black Star Line (1922) / Puerto Limón"
+        : experiment === "ornata"
+          ? "Razer Ornata V3 X / Chroma 1-Zone"
+          : experiment === "cesar-setup"
+            ? cesarNight
+              ? isEs
+                ? "Setup de César / Noche RGB"
+                : "César's Setup / Night RGB"
+              : isEs
+                ? "Setup de César / Diorama 3D"
+                : "César's Setup / 3D Diorama"
+            : "PlayStation 1 & Hotline Miami";
 
   const lightingLabel =
     lightingMode === "neon"
@@ -230,11 +275,19 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
     });
   };
 
-  const experimentTabs: Array<{ id: ExperimentId; label: string }> = [
-    { id: "ps1", label: "01 ps1 + pvm" },
-    { id: "black-star-line", label: "02 black star line" },
-    { id: "ornata", label: "03 ornata v3 x" },
-    { id: "cesar-setup", label: isEs ? "04 setup césar" : "04 cesar setup" },
+  const categories: LabCategory[] = [
+    {
+      id: "voxel-art",
+      label: "Voxel Art",
+      accent: "#d1c5ad",
+      href: voxelArtPath,
+      items: [
+        { id: "ps1", label: "01 ps1 + pvm" },
+        { id: "black-star-line", label: "02 black star line" },
+        { id: "ornata", label: "03 ornata v3 x" },
+        { id: "cesar-setup", label: isEs ? "04 setup césar" : "04 cesar setup" },
+      ],
+    },
   ];
 
   return (
@@ -250,6 +303,30 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
 
           {/* Editorial Title + Minimal Experiment Switcher */}
           <div className="flex flex-col items-start">
+            {isVoxelArt ? (
+              <TransitionLink
+                to={labsPath}
+                resetScrollMemory
+                data-cuelume-press="page"
+                className="mb-3 inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#f5f5f55c] transition-colors duration-150 hover:text-[#f5f5f5]"
+              >
+                <svg
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  className="h-3 w-3"
+                >
+                  <path
+                    d="M7.75 2.5L4.25 6L7.75 9.5"
+                    stroke="currentColor"
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Labs
+              </TransitionLink>
+            ) : null}
             <h1
               ref={titleRef}
               className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]"
@@ -263,61 +340,145 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
               {subtitle}
             </p>
 
-            <nav
+            <div
               ref={selectorRef}
-              aria-label={isEs ? "Selector de experimentos" : "Experiments selector"}
-              className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5"
+              className="mt-6 w-full border-y border-white/[0.08] divide-y divide-white/[0.08]"
             >
-              {experimentTabs.map((tab) => {
-                const active = experiment === tab.id;
+              {categories.map((cat) => {
+                const isOpen = openCategory === cat.id;
+                const panelId = `lab-folder-${cat.id}`;
                 return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => selectExperiment(tab.id)}
-                                        className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
-                      active
-                        ? "text-[#d1c5ad]"
-                        : "text-[#f5f5f547] hover:text-[#f5f5f59e]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
+                  <div key={cat.id} className="w-full">
+                    <TransitionLink
+                      to={isOpen ? labsPath : cat.href}
+                      resetScrollMemory
+                      data-cuelume-press="page"
+                      aria-current={isOpen ? "page" : undefined}
+                      onClick={() => playSound(isOpen ? "release" : "press")}
+                      className={`group w-full flex items-center justify-between gap-4 py-3 text-left transition-colors duration-150 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad] rounded-[3px] ${
+                        isOpen
+                          ? "text-[#f5f5f5]"
+                          : "text-[#f5f5f580] hover:text-[#f5f5f5]"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <FolderGlyph open={isOpen} accent={cat.accent} />
+                        <span className="font-hero-sans text-[13.5px] font-medium tracking-[-0.01em] truncate">
+                          {cat.label}
+                        </span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-3 shrink-0">
+                        <span
+                          className="font-mono text-[11px] tabular-nums transition-colors duration-150"
+                          style={{ color: isOpen ? cat.accent : "rgba(245, 245, 245, 0.35)" }}
+                        >
+                          {String(cat.items.length).padStart(2, "0")}
+                        </span>
+                        <svg
+                          viewBox="0 0 12 12"
+                          fill="none"
+                          aria-hidden="true"
+                          className={`h-3 w-3 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                            isOpen ? "rotate-90 text-[#f5f5f5]" : "text-[#f5f5f547] group-hover:text-[#f5f5f59e]"
+                          }`}
+                        >
+                          <path
+                            d="M4.25 2.5L7.75 6L4.25 9.5"
+                            stroke="currentColor"
+                            strokeWidth="1.25"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                    </TransitionLink>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          id={panelId}
+                          key={panelId}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { duration: 0.26, ease: [0.23, 1, 0.32, 1] }
+                          }
+                          className="overflow-hidden"
+                        >
+                          <nav
+                            aria-label={cat.label}
+                            className="mb-3.5 ml-[7px] pl-4 border-l flex flex-wrap items-center gap-x-5 gap-y-1.5"
+                            style={{ borderColor: "rgba(209, 197, 173, 0.28)" }}
+                          >
+                            {cat.items.map((tab) => {
+                              const active = experiment === tab.id;
+                              return (
+                                <button
+                                  key={tab.id}
+                                  type="button"
+                                  onClick={() => selectExperiment(tab.id)}
+                                  className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
+                                    active
+                                      ? "text-[#d1c5ad]"
+                                      : "text-[#f5f5f547] hover:text-[#f5f5f59e]"
+                                  }`}
+                                >
+                                  {tab.label}
+                                </button>
+                              );
+                            })}
+                          </nav>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 );
               })}
-            </nav>
+            </div>
           </div>
         </div>
 
-        {/* Open floating sprite stage directly over #0a0a0a */}
-        <div
-          ref={stageRef}
-          className="relative z-10 w-full max-w-[760px] mx-auto mt-8 sm:mt-12 px-2"
-        >
-          <SpriteStackCanvas
-            basePath={basePath}
-            experiment={experiment}
-            powerOn={powerOn}
-            channel={channel}
-            lidOpen={lidOpen}
-            lightingMode={lightingMode}
-            timeOfDay={activeTimeOfDay}
-            fireMode={experiment === "black-star-line" && bslFire}
-            cesarNight={experiment === "cesar-setup" && cesarNight}
-            chromaMode={chromaMode}
-            wristRestAttached={wristRestAttached}
-            demoTrigger={demoTrigger}
-            autoRotate={autoRotate}
-            explode={exploded ? 0.45 : 0}
-            onKeyActivity={handleKeyActivity}
-          />
-        </div>
+        <AnimatePresence initial={false}>
+          {openCategory !== null && (
+            <motion.div
+              key="lab-stage"
+              initial={{ opacity: 0, y: reducedMotion ? 0 : 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reducedMotion ? 0 : 8 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.28, ease: [0.23, 1, 0.32, 1] }
+              }
+              className="w-full flex flex-col items-center"
+            >
+              {/* Open floating sprite stage directly over #0a0a0a */}
+              <div className="relative z-10 w-full max-w-[760px] mx-auto mt-6 sm:mt-10 px-2">
+                <SpriteStackCanvas
+                  basePath={basePath}
+                  experiment={experiment}
+                  powerOn={powerOn}
+                  channel={channel}
+                  lidOpen={lidOpen}
+                  lightingMode={lightingMode}
+                  timeOfDay={activeTimeOfDay}
+                  fireMode={experiment === "black-star-line" && bslFire}
+                  cesarNight={experiment === "cesar-setup" && cesarNight}
+                  chromaMode={chromaMode}
+                  wristRestAttached={wristRestAttached}
+                  demoTrigger={demoTrigger}
+                  autoRotate={autoRotate}
+                  explode={exploded ? 0.45 : 0}
+                  onKeyActivity={handleKeyActivity}
+                />
+              </div>
 
-        {/* Contextual ultra-minimal ghost text controls */}
-        <div
-          ref={controlsRef}
-          className="relative z-10 mt-2 flex flex-wrap items-center justify-center gap-5 px-6"
-        >
+              {/* Contextual ultra-minimal ghost text controls */}
+              <div className="relative z-10 mt-2 flex flex-wrap items-center justify-center gap-5 px-6">
           {experiment === "ps1" && (
             <>
               <button
@@ -520,13 +681,16 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
 
         {experiment === "ornata" && (
           <p className="relative z-10 mt-2.5 font-mono text-[10.5px] text-[#f5f5f540]">
-            {lastKey
-              ? `${isEs ? "tecla" : "key"}: ${lastKey}`
-              : isEs
-                ? "escribe en tu teclado para probar las teclas"
-                : "type on your keyboard to test live keys"}
-          </p>
-        )}
+              {lastKey
+                ? `${isEs ? "tecla" : "key"}: ${lastKey}`
+                : isEs
+                  ? "escribe en tu teclado para probar las teclas"
+                  : "type on your keyboard to test live keys"}
+            </p>
+          )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
     </main>
   );

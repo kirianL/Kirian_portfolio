@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AboutPolaroid, { type AboutPhotoView } from "@/components/about/AboutPolaroid";
 import InteractiveIdCard from "@/components/about/InteractiveIdCard";
+import ToolkitSection from "@/components/about/ToolkitSection";
 import RotatingContact from "@/components/hero/RotatingContact";
 import { ABOUT_GALLERY, ABOUT_PHOTOS } from "@/data/aboutPhotos";
 import { dictionaries } from "@/data/data";
@@ -454,6 +455,8 @@ export default function AboutPage({ lang }: AboutPageProps) {
               </p>
             </div>
           </section>
+
+          <ToolkitSection lang={lang} />
 
           {/* Row 3: Dog & Limón + Outside of work */}
           <section className="flex flex-col md:grid md:grid-cols-[240px_minmax(0,1fr)] gap-6 md:gap-12 items-stretch md:items-center">

@@ -327,12 +327,20 @@ export default function App() {
                 <Route path="/es/blog/" element={<BlogPage lang="es" />} />
                 <Route path="/experimentos" element={<ExperimentsPage lang="es" />} />
                 <Route path="/experimentos/" element={<ExperimentsPage lang="es" />} />
+                <Route path="/experimentos/voxel-art" element={<ExperimentsPage lang="es" />} />
+                <Route path="/experimentos/voxel-art/" element={<ExperimentsPage lang="es" />} />
                 <Route path="/es/experimentos" element={<ExperimentsPage lang="es" />} />
                 <Route path="/es/experimentos/" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experimentos/voxel-art" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experimentos/voxel-art/" element={<ExperimentsPage lang="es" />} />
                 <Route path="/experiments" element={<ExperimentsPage lang="en" />} />
                 <Route path="/experiments/" element={<ExperimentsPage lang="en" />} />
+                <Route path="/experiments/voxel-art" element={<ExperimentsPage lang="en" />} />
+                <Route path="/experiments/voxel-art/" element={<ExperimentsPage lang="en" />} />
                 <Route path="/es/experiments" element={<ExperimentsPage lang="es" />} />
                 <Route path="/es/experiments/" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experiments/voxel-art" element={<ExperimentsPage lang="es" />} />
+                <Route path="/es/experiments/voxel-art/" element={<ExperimentsPage lang="es" />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </div>
