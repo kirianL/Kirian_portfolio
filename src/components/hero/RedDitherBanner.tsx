@@ -229,6 +229,13 @@ export default function RedDitherBanner() {
     );
     io.observe(canvas);
 
+    const onVisibility = () => {
+      if (!document.hidden && visible && !reducedMotion && !rafId) {
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     // Render the opening frame synchronously before first paint so View Transition
     // snapshots capture the live shader instead of an empty black canvas.
     gl.useProgram(prog);
@@ -244,10 +251,12 @@ export default function RedDitherBanner() {
       if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, []);
 

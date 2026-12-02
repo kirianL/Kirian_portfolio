@@ -800,7 +800,6 @@ html.dark .cr-branch-svg {
   visibility: hidden;
   transform: rotate(-4deg);
   transform-origin: 0 100%;
-  will-change: opacity;
   transition:
     opacity 160ms cubic-bezier(0.22, 0.61, 0.36, 1) 150ms,
     visibility 0s linear 310ms;
@@ -902,7 +901,6 @@ html.dark .cr-branch-svg {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  will-change: auto;
 }
 
 .life-photos {
@@ -1390,7 +1388,6 @@ html.dark .cr-branch-svg {
   visibility: hidden;
   transform: rotate(-4deg);
   transform-origin: 0 100%;
-  will-change: opacity;
   transition:
     opacity 190ms var(--ul-ease-in-out) calc(var(--ul-exit-total) - 190ms),
     visibility 0s linear var(--ul-exit-total);
@@ -1575,7 +1572,6 @@ html.dark .cr-branch-svg {
   visibility: hidden;
   pointer-events: none;
   transform: translate3d(0, -8px, 0);
-  will-change: opacity, transform;
   transition:
     opacity 160ms var(--ease-out) 0ms,
     transform 160ms var(--ease-out) 0ms,
@@ -1952,17 +1948,13 @@ html.dark .cr-branch-svg {
   transform-origin: 50% 40%;
   transition: opacity var(--work-dur-hero) var(--work-ease-out),
     transform var(--work-dur-hero) var(--work-ease-out);
-  will-change: opacity, transform;
 }
 .work-detail__hero.is-ready {
   opacity: 1;
   transform: none;
 }
 
-/* The detail copy reveals line by line (kugiri); only the hero settles here. */
-.work-detail__info {
-  will-change: auto;
-}
+/* Hero only settles once; no long-lived compositor layer is left behind. */
 
 @media (min-width: 1600px) {
   .work-detail .work-col-header {
@@ -2176,6 +2168,25 @@ html.dark .cr-branch-svg {
 .work-history-panel {
   display: block;
   padding: 0;
+}
+
+/* The work history block is a tall list that sits fully below the fold on
+   first paint, so its layout and paint are deferred until it gets close to the
+   viewport. The intrinsic size is the measured content-box height at each
+   breakpoint (the section's bottom padding lives outside its content box), so
+   the document height and scrollbar do not move before the real content
+   renders. Not applied to #open-source: its row links use a -mx-2 hover chip
+   that intentionally paints past the section box, and the paint containment
+   that ships with content-visibility would clip it. */
+#work-history {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1024px;
+}
+
+@media (min-width: 640px) {
+  #work-history {
+    contain-intrinsic-size: auto 854px;
+  }
 }
 
 .work-history-heading {
@@ -2455,7 +2466,6 @@ html.dark .cr-branch-svg {
   max-width: none;
   transform: translateY(-50%);
   transform-origin: 0 50%;
-  will-change: opacity;
   /* Stay opaque while the cells close, then hide in the last beat. */
   transition:
     opacity 200ms var(--gh-ease-in-out) calc(var(--gh-exit-total) - 200ms),

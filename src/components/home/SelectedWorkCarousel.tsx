@@ -264,8 +264,12 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
   const updateScrollButtons = useCallback(() => {
     const el = trackRef.current;
     if (!el) return;
-    setCanPrev(el.scrollLeft > 4);
-    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    const nextPrev = el.scrollLeft > 4;
+    const nextNext = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    // scroll fires on every pixel: bail out unless a button actually changes,
+    // otherwise the whole carousel re-renders while dragging.
+    setCanPrev((prev) => (prev === nextPrev ? prev : nextPrev));
+    setCanNext((prev) => (prev === nextNext ? prev : nextNext));
   }, []);
 
   useEffect(() => {

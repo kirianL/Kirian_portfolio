@@ -147,7 +147,8 @@ export default function DitherField({
     gl.linkProgram(program);
     gl.useProgram(program);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const vertexBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
     gl.bufferData(
       gl.ARRAY_BUFFER,
       new Float32Array([-1, -1, 3, -1, -1, 3]),
@@ -168,20 +169,34 @@ export default function DitherField({
     const isFooter = variant === "footer";
     let frame = 0;
     let seen = true;
+    let lastDraw = 0;
 
     const getRenderDpr = () =>
       isFooter ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
-    const draw = (now: number) => {
-      frame = 0;
+    // The canvas colour is inherited from CSS and only changes with the theme,
+    // so it is read on mount and on resize. getComputedStyle inside the draw
+    // loop forced a style recalculation on every single frame.
+    const readColour = () => {
       const css = getComputedStyle(canvas).color;
       const parts = (css.match(/[\d.]+/g) ?? ["255", "255", "255"])
         .slice(0, 3)
         .map(Number);
-      gl.uniform3fv(
-        tone,
-        css.startsWith("color(") ? parts : parts.map((part) => part / 255),
-      );
+      return css.startsWith("color(") ? parts : parts.map((part) => part / 255);
+    };
+    let colour = readColour();
+
+    const visible = () => seen && !document.hidden;
+
+    const draw = (now: number) => {
+      frame = 0;
+      // Half rate is indistinguishable here: the field drifts at t * 0.14.
+      if (!still && now - lastDraw < 32) {
+        if (visible()) frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastDraw = now;
+      gl.uniform3fv(tone, colour);
       gl.uniform2f(size, canvas.width, canvas.height);
       gl.uniform1f(time, still ? 8 : now / 1000);
       gl.uniform1f(mode, isFooter ? 1 : 0);
@@ -191,11 +206,11 @@ export default function DitherField({
       gl.uniform1f(field, isFooter ? 140 * dpr : canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (seen && !still) frame = requestAnimationFrame(draw);
+      if (visible() && !still) frame = requestAnimationFrame(draw);
     };
 
     const start = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
+      if (!frame && visible()) frame = requestAnimationFrame(draw);
     };
 
     const sized = new ResizeObserver(() => {
@@ -206,6 +221,7 @@ export default function DitherField({
       // Clear on every resize: on iOS the canvas can show its default buffer
       // for one frame, which reads as a grey box over the page colour.
       gl.clear(gl.COLOR_BUFFER_BIT);
+      colour = readColour();
       start();
     });
 
@@ -214,13 +230,26 @@ export default function DitherField({
       if (seen) start();
     });
 
+    const onVisibility = () => {
+      if (!document.hidden) start();
+    };
+
     sized.observe(canvas);
     watched.observe(canvas);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelAnimationFrame(frame);
       sized.disconnect();
       watched.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      gl.deleteBuffer(vertexBuffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vertex);
+      gl.deleteShader(fragment);
+      // Release the context explicitly: a kept context counts against the
+      // browser's ~16 context budget after the component unmounts.
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, [variant]);
 

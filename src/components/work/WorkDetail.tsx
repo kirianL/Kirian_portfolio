@@ -38,6 +38,64 @@ function sectionDomId(id: string) {
 }
 
 /**
+ * Walkthrough capture that only buffers and plays while it is on screen.
+ * `preload="auto"` plus `autoPlay` on every section made the browser decode
+ * video for cards far below the fold, and kept them running after scrolling
+ * past. The poster carries the first paint, so nothing changes visually.
+ */
+function LazyVideo({
+  src,
+  poster,
+  label,
+  className,
+  style,
+}: {
+  src: string;
+  poster: string;
+  label: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          const playing = video.play();
+          if (playing) playing.catch(() => {});
+        } else if (!video.paused) {
+          video.pause();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(video);
+    return () => io.disconnect();
+  }, [src]);
+
+  return (
+    <video
+      ref={ref}
+      src={src}
+      poster={poster}
+      loop
+      muted
+      playsInline
+      preload="metadata"
+      aria-label={label}
+      className={className}
+      style={style}
+    />
+  );
+}
+
+/**
  * Whether the detail hero is on screen right now.
  *
  * The shared-element return flies the hero into its carousel card, which only
@@ -549,15 +607,10 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                     >
                       <div className="pointer-events-none h-full w-full">
                         {shotVideo ? (
-                          <video
+                          <LazyVideo
                             src={shotVideo}
                             poster={shotSrc}
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            preload="auto"
-                            aria-label={`${sectionTitle}, ${title}`}
+                            label={`${sectionTitle}, ${title}`}
                             className="block w-full rounded-[10px] object-cover"
                             style={{ aspectRatio: section.width / shotHeight }}
                           />
@@ -686,7 +739,7 @@ function WorkDetailView({ lang }: WorkDetailProps) {
                                 loop
                                 muted
                                 playsInline
-                                preload="auto"
+                                preload="metadata"
                                 aria-label={`${activeTitle}, ${title}`}
                                 draggable={false}
                                 initial={{

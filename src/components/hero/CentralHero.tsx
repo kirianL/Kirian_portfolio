@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import superMarioStrikersLogo from "@/assets/games/super-mario-strikers.png";
+import superMarioStrikersLogo from "@/assets/games/super-mario-strikers.webp";
 // Import only the flags we actually use - the barrel import pulls every flag
 // into the bundle and fails to resolve in clean CI installs.
 import AR from "country-flag-icons/react/3x2/AR";
@@ -527,7 +527,6 @@ export default function CentralHero({
   // Discord/Lanyard gaming presence shown inside the Costa Rica note.
   const [gamingName, setGamingName] = useState<string | null>(null);
   const [gamingStart, setGamingStart] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   // Real game logo SVG path data (from Simple Icons), keyed by lowercased game name.
   const [gameIconPath, setGameIconPath] = useState<string | null>(null);
   const [gameIconViewBox, setGameIconViewBox] = useState("0 0 24 24");
@@ -700,11 +699,9 @@ export default function CentralHero({
 
     load();
     const poll = window.setInterval(load, 30000);
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       cancelled = true;
       window.clearInterval(poll);
-      window.clearInterval(tick);
     };
   }, [activeId]);
 

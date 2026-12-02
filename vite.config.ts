@@ -131,6 +131,14 @@ export default defineConfig({
           if (id.includes("node_modules/motion/")) {
             return "motion-vendor";
           }
+          if (
+            id.includes("node_modules/lenis") ||
+            id.includes("node_modules/cambio") ||
+            id.includes("node_modules/cuelume") ||
+            id.includes("node_modules/kugiri")
+          ) {
+            return "ui-vendor";
+          }
         },
       },
     },

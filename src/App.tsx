@@ -14,8 +14,6 @@ import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
 import { markSessionNavigated } from "@/lib/reveal";
 import { isEditorialShellRoute } from "@/lib/viewTransition";
 import { capturePageview, initPostHogDeferred } from "@/lib/posthog";
-import { SpeedInsights } from "@vercel/speed-insights/react";
-import { Analytics } from "@vercel/analytics/react";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import EditorialHeroHeader from "@/components/hero/EditorialHeroHeader";
 import SiteFooter from "@/components/site/SiteFooter";
@@ -28,6 +26,38 @@ const AboutPage = lazy(() => import("@/pages/AboutPage"));
 const BlogPage = lazy(() => import("@/pages/BlogPage"));
 const ExperimentsPage = lazy(() => import("@/pages/ExperimentsPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
+
+/**
+ * Vercel Analytics and Speed Insights are telemetry, not content: they load in
+ * their own chunk once the browser is idle, after the page has painted.
+ */
+const VercelBeacon = lazy(() => {
+  const whenIdle = new Promise<void>((resolve) => {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(() => resolve(), { timeout: 3000 });
+    } else {
+      window.setTimeout(resolve, 2000);
+    }
+  });
+  return Promise.all([
+    whenIdle,
+    import("@vercel/analytics/react"),
+    import("@vercel/speed-insights/react"),
+  ]).then(([, analytics, speed]) => {
+    const Analytics = analytics.Analytics;
+    const SpeedInsights = speed.SpeedInsights;
+    return {
+      default: function VercelTelemetry() {
+        return (
+          <>
+            <SpeedInsights />
+            <Analytics />
+          </>
+        );
+      },
+    };
+  });
+});
 
 export default function App() {
   const location = useLocation();
@@ -353,8 +383,9 @@ export default function App() {
         activeRoute={showHeroShell ? heroActiveTab : undefined}
       />
 
-      <SpeedInsights />
-      <Analytics />
+      <Suspense fallback={null}>
+        <VercelBeacon />
+      </Suspense>
     </>
   );
 }

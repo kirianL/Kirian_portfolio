@@ -739,6 +739,9 @@ export default function SpriteStackCanvas({
     bloomStart: 0,
     bloomDone: false,
     reducedMotion: false,
+    // Set by the render effect: restarts the loop after an interaction that
+    // happened while the scene was resting or off screen.
+    wake: () => {},
   });
 
   const prevChannelRef = useRef(channel);
@@ -844,6 +847,7 @@ export default function SpriteStackCanvas({
       st.heldKeys.set(mapped.part, count);
       st.timedKeys.set(mapped.part, performance.now() + 130);
       st.reactiveGlow = 1.0;
+      st.wake();
       onKeyActivityRef.current?.(mapped.label);
     };
 
@@ -886,6 +890,7 @@ export default function SpriteStackCanvas({
           const st = stateRef.current;
           st.timedKeys.set(item.part, performance.now() + 145);
           st.reactiveGlow = 1.0;
+          st.wake();
           onKeyActivityRef.current?.(item.label);
         }, item.delay),
       );
@@ -901,10 +906,12 @@ export default function SpriteStackCanvas({
       const vh = Math.max(1, window.innerHeight);
       stateRef.current.targetMouseX = clamp((e.clientX / vw) * 2 - 1, -1, 1);
       stateRef.current.targetMouseY = clamp((e.clientY / vh) * 2 - 1, -1, 1);
+      stateRef.current.wake();
     };
     const onLeave = () => {
       stateRef.current.targetMouseX = 0;
       stateRef.current.targetMouseY = 0;
+      stateRef.current.wake();
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerleave", onLeave, { passive: true });
@@ -928,6 +935,26 @@ export default function SpriteStackCanvas({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // A control can change while the scene is resting (autoRotate paused, off
+  // screen, reduced motion). Wake the loop so the change is drawn immediately.
+  useEffect(() => {
+    stateRef.current.wake();
+  }, [
+    autoRotate,
+    fireMode,
+    cesarNight,
+    experiment,
+    explode,
+    lidOpen,
+    powerOn,
+    channel,
+    timeOfDay,
+    chromaMode,
+    wristRestAttached,
+    lightingMode,
+    demoTrigger,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1083,7 +1110,43 @@ export default function SpriteStackCanvas({
     }
 
     let rafId = 0;
+    let onScreen = true;
     let lastTime = performance.now();
+
+    /**
+     * Off screen, in a hidden tab, or resting on a still scene: nothing here
+     * changes on its own, so the loop stops instead of repainting the same
+     * pixels 60 times per second. Any interaction or prop change calls
+     * `wake()` and the loop resumes with a fresh timestamp.
+     */
+    const canAnimate = () => onScreen && !document.hidden;
+
+    const isStatic = () => {
+      const s = stateRef.current;
+      if (s.reducedMotion && !s.dragging) return true;
+      if (s.dragging || Math.abs(s.velYaw) > 0.05) return false;
+      if (s.autoRotate && !s.reducedMotion) return false;
+      if (!s.bloomDone) return false;
+      if (s.discSpeed > 0.01) return false;
+      if (s.staticTimer > 0 || s.remoteFlash > 0) return false;
+      if (s.reactiveGlow > 0.01) return false;
+      if (Math.abs(s.fireMix - (s.fireMode ? 1 : 0)) > 0.005) return false;
+      if (Math.abs(s.cesarNightMix - (s.cesarNight ? 1 : 0)) > 0.005) return false;
+      if (Math.abs(s.wristOffset - (s.wristRestAttached ? 0 : 13)) > 0.1) return false;
+      for (const expiry of s.timedKeys.values()) {
+        if (expiry > performance.now()) return false;
+      }
+      if (s.heldKeys.size > 0) return false;
+      return true;
+    };
+
+    const schedule = () => {
+      if (rafId || !canAnimate() || isStatic()) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
+    stateRef.current.wake = schedule;
 
     const renderFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
@@ -2234,15 +2297,39 @@ export default function SpriteStackCanvas({
       const dy = Math.round((size.height - destH) * 0.5);
       ctx.drawImage(offCanvas, 0, 0, aw, ah, dx, dy, destW, destH);
 
-      rafId = requestAnimationFrame(renderFrame);
+      rafId = 0;
+      if (canAnimate() && !isStatic()) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
     };
 
-    rafId = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(rafId);
+    schedule();
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        onScreen = entry.isIntersecting;
+        if (onScreen) schedule();
+      },
+      { threshold: 0 },
+    );
+    io.observe(containerRef.current ?? canvas);
+
+    const onVisibility = () => {
+      if (!document.hidden) schedule();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      stateRef.current.wake = () => {};
+    };
   }, [status, size]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const st = stateRef.current;
+    st.wake();
     st.dragging = true;
     st.lastX = e.clientX;
     st.lastY = e.clientY;
@@ -2253,6 +2340,7 @@ export default function SpriteStackCanvas({
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const st = stateRef.current;
     if (!st.dragging) return;
+    st.wake();
     const dx = e.clientX - st.lastX;
     const dy = e.clientY - st.lastY;
     st.lastX = e.clientX;
@@ -2266,6 +2354,7 @@ export default function SpriteStackCanvas({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     stateRef.current.dragging = false;
+    stateRef.current.wake();
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
