@@ -1,0 +1,79 @@
+.route-journey-track {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
+.route-journey-line {
+  width: calc(100% + 16px);
+  flex-shrink: 0;
+  height: 1px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(245, 245, 245, 0.24) 0 3px,
+    transparent 3px 8px
+  );
+  animation: routeRoadScroll 1.8s linear infinite;
+  will-change: transform;
+}
+
+.route-journey-bus-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  animation: routeBusTravel 7.5s linear infinite;
+  will-change: transform;
+}
+
+.route-journey-bus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0 5px;
+  background: #0a0a0a;
+  color: #d1c5ad;
+}
+
+.route-journey[data-paused="true"] .route-journey-line,
+.route-journey[data-paused="true"] .route-journey-bus-wrap {
+  animation-play-state: paused;
+}
+
+@keyframes routeRoadScroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-16px, 0, 0);
+  }
+}
+
+@keyframes routeBusTravel {
+  from {
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-journey-line {
+    animation: none;
+    will-change: auto;
+  }
+
+  .route-journey-bus-wrap {
+    animation: none;
+    will-change: auto;
+    justify-content: center;
+  }
+}

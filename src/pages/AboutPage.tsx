@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AboutPolaroid, { type AboutPhotoView } from "@/components/about/AboutPolaroid";
 import InteractiveIdCard from "@/components/about/InteractiveIdCard";
+import RouteJourney from "@/components/about/RouteJourney";
 import ToolkitSection from "@/components/about/ToolkitSection";
 import RotatingContact from "@/components/hero/RotatingContact";
 import { ABOUT_GALLERY, ABOUT_PHOTOS } from "@/data/aboutPhotos";
@@ -330,24 +331,23 @@ export default function AboutPage({ lang }: AboutPageProps) {
 
           <p
             ref={bioRef}
-            className="mt-3 font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.68] text-[#f5f5f5a8] text-pretty"
+            className="mt-3 max-w-[54ch] mx-auto font-hero-sans text-[14.5px] sm:text-[15px] leading-[1.68] text-[#f5f5f5a8] text-balance"
           >
             {isEs ? (
               <>
-                Soy un <strong className="font-medium text-[#f5f5f5]">ingeniero de software</strong> de Limón,{" "}
-                <span className="whitespace-nowrap">Costa Rica</span>. Desde 2023 vivo en Guápiles, donde{" "}
-                <span className="whitespace-nowrap">diseño y</span> construyo productos digitales de{" "}
-                <span className="whitespace-nowrap">punta a punta</span>.
+                Soy un <strong className="font-medium text-[#f5f5f5]">ingeniero de software</strong> de Limón,
+                Costa Rica. Desde 2023 vivo en Guápiles, donde diseño y construyo productos digitales de
+                punta a punta.
               </>
             ) : (
               <>
-                I'm a <strong className="font-medium text-[#f5f5f5]">software engineer</strong> from Limón,{" "}
-                <span className="whitespace-nowrap">Costa Rica</span>. Based in Guápiles since 2023,{" "}
-                <span className="whitespace-nowrap">I design</span> and build digital products{" "}
-                <span className="whitespace-nowrap">end to end</span>.
+                I'm a <strong className="font-medium text-[#f5f5f5]">software engineer</strong> from Limón,
+                Costa Rica. Based in Guápiles since 2023, I design and build digital products end to end.
               </>
             )}
           </p>
+
+          <RouteJourney lang={lang} />
         </section>
 
         <div className="border-t border-white/[0.07] pt-14 sm:pt-16 flex flex-col gap-16 sm:gap-20">
@@ -386,7 +386,7 @@ export default function AboutPage({ lang }: AboutPageProps) {
                     >
                       Universidad Latina de Costa Rica
                     </a>
-                    , y hoy continúo Ingeniería de Software en la UIA junto con Docencia en la UAM. En{" "}
+                    , y hoy continúo con la Licenciatura en Ingeniería Informática (énfasis en Desarrollo de Software) en la ULACIT junto con Docencia en la UAM. En{" "}
                     <a
                       href="https://ultimatemediaproductions.com"
                       target="_blank"
@@ -417,7 +417,7 @@ export default function AboutPage({ lang }: AboutPageProps) {
                     >
                       Universidad Latina de Costa Rica
                     </a>
-                    , and I'm currently continuing Software Engineering at UIA alongside Education at UAM. At{" "}
+                    , and I'm currently continuing my Licentiate in Informatics Engineering (Software Development emphasis) at ULACIT alongside Education at UAM. At{" "}
                     <a
                       href="https://ultimatemediaproductions.com"
                       target="_blank"

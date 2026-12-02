@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import superMarioStrikersLogo from "@/assets/games/super-mario-strikers.png";
 // Import only the flags we actually use - the barrel import pulls every flag
 // into the bundle and fails to resolve in clean CI installs.
 import AR from "country-flag-icons/react/3x2/AR";
@@ -191,6 +192,15 @@ function getGameIconTheme(name: string | null): { bg: string | null; color: stri
   const key = normalizeGameName(name ?? "");
   if (key === "fortnite") return { bg: "#38bdf8", color: "#ffffff" };
   return { bg: null, color: "#ff4655" };
+}
+
+function getGameLogoImage(name: string | null): string | null {
+  if (!name) return null;
+  const key = normalizeGameName(name);
+  if (key === "super mario strikers" || key === "mario strikers") {
+    return superMarioStrikersLogo;
+  }
+  return null;
 }
 
 function getGameIconPath(name: string | null): string | null {
@@ -915,10 +925,20 @@ export default function CentralHero({
                   <span className="tabular-nums">{crTimeInfo.offsetText}</span>
                 </span>
               )}
-              {gamingName && (
+              {gamingName && (() => {
+                const gameLogoImg = getGameLogoImage(gamingName);
+                return (
                 <span className="cr-gaming-line text-[17px] text-[#f5f5f5] leading-snug inline-flex items-center gap-1.5 flex-wrap">
                   <span>{lang === "ES" ? "Kirian está jugando" : "Kirian is playing"}</span>
-                  {gameIconPath ? (
+                  {gameLogoImg ? (
+                    <img
+                      src={gameLogoImg}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="h-[20px] w-auto shrink-0 self-center object-contain"
+                    />
+                  ) : gameIconPath ? (
                     <svg
                       viewBox={gameIconViewBox}
                       width="16"
@@ -936,7 +956,8 @@ export default function CentralHero({
                   )}
                   <span>{toSentenceCase(gamingName)}</span>
                 </span>
-              )}
+                );
+              })()}
               {crTimeInfo.statusLine && !gamingName && (
                 <span className="cr-status-line text-[17px] text-[#f5f5f59e] leading-snug">
                   {crTimeInfo.statusLine}

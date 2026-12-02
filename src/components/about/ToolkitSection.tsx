@@ -430,9 +430,9 @@ export default function ToolkitSection({ lang }: { lang: "en" | "es" }) {
     <section aria-labelledby="about-toolkit-heading" className="w-full">
       <h2
         id="about-toolkit-heading"
-        className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f59e] mb-3.5 tracking-[-0.01em]"
+        className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5] mb-3.5 tracking-[-0.01em]"
       >
-        {isEs ? "qué hay en mi toolkit" : "what's in my toolkit"}
+        {isEs ? "Con qué construyo:" : "What I build with:"}
       </h2>
 
       <div className="w-full">
