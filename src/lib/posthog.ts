@@ -26,10 +26,27 @@ function isBotOrLighthouse(): boolean {
 
 function readStoredDistinctId(projectKey: string): string | null {
   if (typeof window === "undefined" || !projectKey) return null;
+  const storageKey = `ph_${projectKey}_posthog`;
   try {
-    const raw = window.localStorage.getItem(`ph_${projectKey}_posthog`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { distinct_id?: unknown };
+    const raw = window.localStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { distinct_id?: unknown };
+      if (typeof parsed?.distinct_id === "string" && parsed.distinct_id) {
+        return parsed.distinct_id;
+      }
+    }
+  } catch {
+    // Ignore storage read/parse errors and check cookie fallback.
+  }
+
+  try {
+    const cookiePrefix = `${storageKey}=`;
+    const entry = document.cookie
+      .split("; ")
+      .find((part) => part.startsWith(cookiePrefix));
+    if (!entry) return null;
+    const rawCookie = decodeURIComponent(entry.slice(cookiePrefix.length));
+    const parsed = JSON.parse(rawCookie) as { distinct_id?: unknown };
     return typeof parsed?.distinct_id === "string" && parsed.distinct_id
       ? parsed.distinct_id
       : null;

@@ -69,12 +69,13 @@ const HOGQL_VISITOR_SNAPSHOT = `
     argMin(properties.$geoip_country_name, timestamp) AS cn
   FROM events
   WHERE event = '$pageview'
+    AND properties.$host IN ('www.kirian.dev', 'kirian.dev')
     AND timestamp >= toDateTime('2025-01-01 00:00:00')
     AND properties.$geoip_country_code IS NOT NULL
     AND properties.$geoip_country_code != ''
   GROUP BY distinct_id
   ORDER BY first_ts ASC, distinct_id ASC
-  LIMIT 20000
+  LIMIT 50000
 `;
 
 let cachedSnapshot: VisitorSnapshot | null = null;
@@ -183,7 +184,7 @@ async function fetchSnapshotFromPostHog(): Promise<VisitorSnapshot | null> {
           kind: "HogQLQuery",
           query: HOGQL_VISITOR_SNAPSHOT,
         },
-        refresh: "blocking",
+        refresh: "force_blocking",
       }),
       signal: controller.signal,
     });

@@ -33,10 +33,10 @@ interface CachedVisitorRank {
   payload: VisitorRankPayload;
 }
 
-const CACHE_KEY = "kirian_visitor_rank_v3";
+const CACHE_KEY = "kirian_visitor_rank_v4";
 const CONFIRMED_TTL_MS = 12 * 60 * 60 * 1000;
 const PROVISIONAL_TTL_MS = 10 * 60 * 1000;
-const PROVISIONAL_UPGRADE_DELAY_MS = 5_000;
+const PROVISIONAL_UPGRADE_DELAYS_MS = [5_000, 15_000] as const;
 
 function readCachedRank(cacheId: string): CachedVisitorRank | null {
   if (typeof window === "undefined") return null;
@@ -167,7 +167,7 @@ export function useVisitorRank(enabled: boolean): {
         setPhase("ready");
 
         // Newly arrived visitor on production may still be ingesting into PostHog ClickHouse;
-        // schedule one silent confirmation check while keeping the locked number.
+        // schedule silent confirmation checks while keeping the locked number.
         if (
           distinctId &&
           result.status === "ranked" &&
@@ -175,27 +175,36 @@ export function useVisitorRank(enabled: boolean): {
           !upgradeTriggeredRef.current
         ) {
           upgradeTriggeredRef.current = true;
-          upgradeTimer = window.setTimeout(async () => {
-            try {
-              const upgraded = await fetchRankFromApi(
-                distinctId,
-                tzCountry,
-                true,
-                controller.signal,
-              );
-              if (
-                !disposed &&
-                upgraded &&
-                upgraded.status === "ranked" &&
-                !upgraded.provisional
-              ) {
-                writeCachedRank(cacheId, upgraded);
-                setData(upgraded);
+          const scheduleUpgrade = (attemptIndex: number) => {
+            const delayMs = PROVISIONAL_UPGRADE_DELAYS_MS[attemptIndex];
+            if (delayMs === undefined) return;
+            upgradeTimer = window.setTimeout(async () => {
+              try {
+                const upgraded = await fetchRankFromApi(
+                  distinctId,
+                  tzCountry,
+                  true,
+                  controller.signal,
+                );
+                if (disposed) return;
+                if (
+                  upgraded &&
+                  upgraded.status === "ranked" &&
+                  !upgraded.provisional
+                ) {
+                  writeCachedRank(cacheId, upgraded);
+                  setData(upgraded);
+                  return;
+                }
+              } catch {
+                // Retry on next attempt if one remains.
               }
-            } catch {
-              // Keep provisional rank silently.
-            }
-          }, PROVISIONAL_UPGRADE_DELAY_MS);
+              if (!disposed) {
+                scheduleUpgrade(attemptIndex + 1);
+              }
+            }, delayMs);
+          };
+          scheduleUpgrade(0);
         }
       } catch {
         if (!disposed && !controller.signal.aborted) {
