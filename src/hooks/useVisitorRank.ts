@@ -35,7 +35,7 @@ interface CachedVisitorRank {
   payload: VisitorRankPayload;
 }
 
-const CACHE_KEY = "kirian_visitor_rank_v4";
+const CACHE_KEY = "kirian_visitor_rank_v5";
 const CONFIRMED_TTL_MS = 12 * 60 * 60 * 1000;
 const PROVISIONAL_TTL_MS = 10 * 60 * 1000;
 const PROVISIONAL_UPGRADE_DELAYS_MS = [5_000, 15_000] as const;
@@ -50,7 +50,8 @@ function readCachedRank(cacheId: string): CachedVisitorRank | null {
       !parsed ||
       parsed.distinctId !== cacheId ||
       parsed.payload?.status !== "ranked" ||
-      typeof parsed.payload.globalRank !== "number"
+      typeof parsed.payload.globalRank !== "number" ||
+      typeof parsed.payload.totalViews !== "number"
     ) {
       return null;
     }
