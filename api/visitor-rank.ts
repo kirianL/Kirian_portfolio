@@ -24,6 +24,7 @@ interface VisitorSnapshot {
   countryCounts: Map<string, number>;
   countryNames: Map<string, string>;
   totalVisitors: number;
+  totalViews: number;
   totalCountries: number;
 }
 
@@ -37,6 +38,7 @@ export type VisitorRankResponse =
       countryName: string;
       countryTotal: number;
       totalVisitors: number;
+      totalViews: number;
       totalCountries: number;
     }
   | {
@@ -47,6 +49,7 @@ export type VisitorRankResponse =
       countryName: null;
       countryTotal: null;
       totalVisitors: number;
+      totalViews: number;
       totalCountries: number;
     }
   | {
@@ -66,7 +69,8 @@ const HOGQL_VISITOR_SNAPSHOT = `
     distinct_id,
     toUnixTimestamp(min(timestamp)) AS first_ts,
     argMin(properties.$geoip_country_code, timestamp) AS cc,
-    argMin(properties.$geoip_country_name, timestamp) AS cn
+    argMin(properties.$geoip_country_name, timestamp) AS cn,
+    count() AS views
   FROM events
   WHERE event = '$pageview'
     AND properties.$host IN ('www.kirian.dev', 'kirian.dev')
@@ -127,12 +131,14 @@ function buildSnapshot(rows: unknown[]): VisitorSnapshot {
   const countryCounts = new Map<string, number>();
   const countryNames = new Map<string, string>();
 
+  let totalViews = 0;
   for (const row of rows) {
     if (!Array.isArray(row) || row.length < 4) continue;
     const distinctId = typeof row[0] === "string" ? row[0] : "";
     const cc = typeof row[2] === "string" ? row[2].trim().toUpperCase() : "";
     const cn = typeof row[3] === "string" ? row[3].trim() : "";
     if (!distinctId || !COUNTRY_CODE_RE.test(cc)) continue;
+    totalViews += Number(row[4] ?? 1) || 1;
 
     const nextRank = (countryCounts.get(cc) ?? 0) + 1;
     const nextGlobalRank = byDistinctId.size + 1;
@@ -155,6 +161,7 @@ function buildSnapshot(rows: unknown[]): VisitorSnapshot {
     countryCounts,
     countryNames,
     totalVisitors: byDistinctId.size,
+    totalViews,
     totalCountries: countryCounts.size,
   };
 }
@@ -278,6 +285,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         countryName: confirmed.countryName,
         countryTotal: snapshot.countryCounts.get(confirmed.countryCode) ?? confirmed.rank,
         totalVisitors: snapshot.totalVisitors,
+        totalViews: snapshot.totalViews,
         totalCountries: snapshot.totalCountries,
       };
       res.status(200).json(payload);
@@ -299,6 +307,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       countryName,
       countryTotal: existingCount + 1,
       totalVisitors: snapshot.totalVisitors + 1,
+      totalViews: snapshot.totalViews + 1,
       totalCountries:
         existingCount === 0 ? snapshot.totalCountries + 1 : snapshot.totalCountries,
     };
@@ -315,6 +324,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     countryName: null,
     countryTotal: null,
     totalVisitors: snapshot.totalVisitors,
+    totalViews: snapshot.totalViews,
     totalCountries: snapshot.totalCountries,
   };
   res.status(200).json(globalPayload);

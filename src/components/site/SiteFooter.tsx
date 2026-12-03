@@ -619,6 +619,28 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                       </span>
                     </span>
                     <span>{isEs ? "en el mundo" : "in the world"}</span>
+                    {!isLoading && isRanked && typeof rankData.totalViews === "number" ? (
+                      <>
+                        <span>,</span>
+                        <SlotText
+                          text={
+                            rankVisible || reducedMotion
+                              ? rankData.totalViews.toLocaleString(isEs ? "es-CR" : "en-US")
+                              : "---"
+                          }
+                          options={{
+                            direction: "up",
+                            stagger: reducedMotion ? 0 : 18,
+                            duration: reducedMotion ? 0 : 280,
+                            easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+                            bounce: 0,
+                            skipUnchanged: true,
+                            interrupt: true,
+                          }}
+                        />
+                        <span>{isEs ? "vistas" : "views"}</span>
+                      </>
+                    ) : null}
                   </span>
                 </span>
 
@@ -643,6 +665,15 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                       {rankData.totalCountries}
                     </span>{" "}
                     países
+                    {typeof rankData.totalViews === "number" ? (
+                      <>
+                        {", "}
+                        <span className="font-mono tabular-nums text-[#f5f5f5]">
+                          {rankData.totalViews.toLocaleString("es-CR")}
+                        </span>{" "}
+                        vistas
+                      </>
+                    ) : null}
                   </span>
                 ) : (
                   <span>
@@ -654,6 +685,15 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                       {rankData.totalCountries}
                     </span>{" "}
                     countries
+                    {typeof rankData.totalViews === "number" ? (
+                      <>
+                        {", "}
+                        <span className="font-mono tabular-nums text-[#f5f5f5]">
+                          {rankData.totalViews.toLocaleString("en-US")}
+                        </span>{" "}
+                        views
+                      </>
+                    ) : null}
                   </span>
                 )}
               </span>

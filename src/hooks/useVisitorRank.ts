@@ -12,6 +12,7 @@ export type VisitorRankPayload =
       countryName: string;
       countryTotal: number;
       totalVisitors: number;
+      totalViews?: number;
       totalCountries: number;
     }
   | {
@@ -22,6 +23,7 @@ export type VisitorRankPayload =
       countryName: null;
       countryTotal: null;
       totalVisitors: number;
+      totalViews?: number;
       totalCountries: number;
     };
 
