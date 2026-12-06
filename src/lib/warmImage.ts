@@ -13,15 +13,24 @@ export const decodedImages = new Map<string, HTMLImageElement>();
 export function warmImage(
   src: string | undefined,
   priority: "high" | "low" | "auto" = "auto",
+  srcSet?: string,
+  sizes?: string,
 ) {
-  if (!src || warmed.has(src) || typeof Image === "undefined") return;
-  warmed.add(src);
+  if (!src || typeof Image === "undefined") return;
+  // Variant and full warms are tracked separately: a card may warm its
+  // responsive variant on mount, then a pointer-intent warm still upgrades
+  // the shared decoded frame to the full file before a flight.
+  const warmKey = `${src}|${srcSet ? "v" : "f"}`;
+  if (warmed.has(warmKey)) return;
+  warmed.add(warmKey);
   const img = new Image();
   const sameOrigin =
     !/^(https?:)?\/\//i.test(src) || src.startsWith(location.origin);
   if (!sameOrigin) img.crossOrigin = "anonymous";
   img.fetchPriority = priority;
   img.decoding = "async";
+  if (srcSet) img.srcset = srcSet;
+  if (sizes) img.sizes = sizes;
   const store = () => {
     if (img.naturalWidth > 0) decodedImages.set(src, img);
   };
@@ -30,4 +39,16 @@ export function warmImage(
   if (img.complete && img.naturalWidth > 0) store();
   // `decode` rejects on a broken file; the card's own loader reports that.
   void img.decode?.().catch(() => undefined);
+}
+
+/**
+ * Builds a width-descriptor srcset for a work cover WebP: the full-size file
+ * plus its 1024w and 640w variants generated next to it. Cards display at a
+ * fraction of the cover's 2048px width, so the browser picks the small file
+ * and only pays for pixels it actually paints.
+ */
+export function coverSrcSet(src: string): string | undefined {
+  if (!/\.webp$/i.test(src)) return undefined;
+  const base = src.slice(0, -5);
+  return `${base}-640.webp 640w, ${base}-1024.webp 1024w, ${base}-1280.webp 1280w, ${src} 2048w`;
 }

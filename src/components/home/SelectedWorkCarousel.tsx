@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import GridRevealImage from "@/components/ui/GridRevealImage";
 import { workImageColor } from "@/data/workColors";
 import { rememberScrollNow } from "@/lib/scrollMemory";
-import { warmImage } from "@/lib/warmImage";
+import { coverSrcSet, warmImage } from "@/lib/warmImage";
 import { workOpenedFromHome } from "@/lib/workNav";
 import {
   navigateWithTransition,
@@ -146,11 +146,13 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[10px] bg-[#141414] ring-1 ring-white/[0.06] work-thumb">
           <GridRevealImage
             src={coverSrc}
+            srcSet={coverSrcSet(coverSrc)}
+            sizes="(max-width: 640px) 92vw, (max-width: 1280px) 44vw, 420px"
             alt={title}
             aspect={16 / 10}
             className="work-thumb-reveal work-shared-image"
             prime={isFlightTarget}
-            fetchPriority="high"
+            fetchPriority={index === 0 ? "high" : "auto"}
             dominantColor={workImageColor(coverSrc)}
           />
           <span
@@ -244,8 +246,17 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
   const showSpanishWork = isEs;
 
   useEffect(() => {
+    // Mount warm uses the responsive variants: downloading the 2048px cover
+    // for a ~420px card would make the browser keep serving that cached
+    // full-size candidate to every later srcset selection on the page.
     WORK_ITEMS.slice(0, 2).forEach((item) => {
-      warmImage(showSpanishWork ? item.imageEs : item.imageEn, "auto");
+      const src = showSpanishWork ? item.imageEs : item.imageEn;
+      warmImage(
+        src,
+        "auto",
+        coverSrcSet(src),
+        "(max-width: 640px) 92vw, (max-width: 1280px) 44vw, 420px",
+      );
     });
   }, [showSpanishWork]);
 

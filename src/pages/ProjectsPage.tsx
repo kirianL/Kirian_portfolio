@@ -18,7 +18,7 @@ import {
   markSharedElement,
   navigateWithTransition,
 } from "@/lib/viewTransition";
-import { warmImage } from "@/lib/warmImage";
+import { coverSrcSet, warmImage } from "@/lib/warmImage";
 import { workOpenedFromProjects } from "@/lib/workNav";
 
 interface ProjectsPageProps {
@@ -96,6 +96,8 @@ function ProjectWorkCard({ item, isEs, index, onOpen }: ProjectWorkCardProps) {
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[10px] bg-[#141414] ring-1 ring-white/[0.06] work-thumb">
           <GridRevealImage
             src={coverSrc}
+            srcSet={coverSrcSet(coverSrc)}
+            sizes="(max-width: 640px) 92vw, (max-width: 1280px) 46vw, 560px"
             alt={fullTitle}
             aspect={16 / 10}
             className="work-thumb-reveal work-shared-image"
@@ -184,8 +186,15 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
   });
 
   useEffect(() => {
+    // See SelectedWorkCarousel: mount warm stays on the responsive variants.
     WORK_ITEMS.slice(0, 2).forEach((item) => {
-      warmImage(isEs ? item.imageEs : item.imageEn, "auto");
+      const src = isEs ? item.imageEs : item.imageEn;
+      warmImage(
+        src,
+        "auto",
+        coverSrcSet(src),
+        "(max-width: 640px) 92vw, (max-width: 1280px) 46vw, 560px",
+      );
     });
   }, [isEs]);
 

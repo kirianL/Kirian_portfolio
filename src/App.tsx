@@ -14,6 +14,7 @@ import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
 import { markSessionNavigated } from "@/lib/reveal";
 import { isEditorialShellRoute } from "@/lib/viewTransition";
 import { capturePageview, initPostHogDeferred } from "@/lib/posthog";
+import { prefetchVisitorRank } from "@/hooks/useVisitorRank";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import EditorialHeroHeader from "@/components/hero/EditorialHeroHeader";
 import SiteFooter from "@/components/site/SiteFooter";
@@ -101,10 +102,27 @@ export default function App() {
     // hover/press is never silent (cuelume drops sounds before activation).
     const removeUnlock = installSoundUnlock();
     const removePostHog = initPostHogDeferred();
+    // Warm the footer visitor-rank cache during idle time so the numbers are
+    // already there when the visitor scrolls to the bottom.
+    let idleId: number | undefined;
+    let timerId: number | undefined;
+    const idleWindow = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      idleId = idleWindow.requestIdleCallback(() => prefetchVisitorRank(), {
+        timeout: 4000,
+      });
+    } else {
+      timerId = window.setTimeout(() => prefetchVisitorRank(), 3000);
+    }
     return () => {
       removeSoundInit();
       removeUnlock();
       removePostHog();
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timerId !== undefined) window.clearTimeout(timerId);
     };
   }, []);
 

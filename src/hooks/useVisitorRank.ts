@@ -37,6 +37,7 @@ interface CachedVisitorRank {
 
 const CACHE_KEY = "kirian_visitor_rank_v5";
 const CONFIRMED_TTL_MS = 12 * 60 * 60 * 1000;
+const GLOBAL_TTL_MS = 60 * 60 * 1000;
 const PROVISIONAL_TTL_MS = 10 * 60 * 1000;
 const PROVISIONAL_UPGRADE_DELAYS_MS = [5_000, 15_000] as const;
 
@@ -49,14 +50,20 @@ function readCachedRank(cacheId: string): CachedVisitorRank | null {
     if (
       !parsed ||
       parsed.distinctId !== cacheId ||
-      parsed.payload?.status !== "ranked" ||
-      typeof parsed.payload.globalRank !== "number" ||
+      !parsed.payload ||
+      (parsed.payload.status !== "ranked" && parsed.payload.status !== "global") ||
+      typeof parsed.payload.totalVisitors !== "number" ||
+      typeof parsed.payload.totalCountries !== "number" ||
       typeof parsed.payload.totalViews !== "number"
     ) {
       return null;
     }
     const age = Date.now() - parsed.cachedAt;
-    const maxAge = parsed.payload.provisional ? PROVISIONAL_TTL_MS : CONFIRMED_TTL_MS;
+    const maxAge = parsed.payload.provisional
+      ? PROVISIONAL_TTL_MS
+      : parsed.payload.status === "global"
+        ? GLOBAL_TTL_MS
+        : CONFIRMED_TTL_MS;
     if (age > maxAge) return null;
     return parsed;
   } catch {
@@ -65,7 +72,7 @@ function readCachedRank(cacheId: string): CachedVisitorRank | null {
 }
 
 function writeCachedRank(cacheId: string, payload: VisitorRankPayload): void {
-  if (typeof window === "undefined" || payload.status !== "ranked") return;
+  if (typeof window === "undefined") return;
   try {
     const entry: CachedVisitorRank = {
       distinctId: cacheId,
@@ -96,6 +103,42 @@ async function fetchRankFromApi(
   const json = (await res.json()) as VisitorRankPayload | { status: "unavailable" };
   if (!json || json.status === "unavailable") return null;
   return json;
+}
+
+// One in-flight load shared by the idle prefetch and the footer hook, so the
+// API is hit once even when both fire before the footer scrolls into view.
+let sharedRankLoad: Promise<VisitorRankPayload | null> | null = null;
+
+function loadRankShared(
+  distinctId: string | null,
+  tzCountry: string | null,
+): Promise<VisitorRankPayload | null> {
+  if (sharedRankLoad) return sharedRankLoad;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  sharedRankLoad = fetchRankFromApi(distinctId, tzCountry, false, controller.signal)
+    .catch(() => null)
+    .finally(() => {
+      window.clearTimeout(timer);
+      sharedRankLoad = null;
+    });
+  return sharedRankLoad;
+}
+
+/**
+ * Warms the visitor-rank cache during browser idle time so the footer can
+ * paint the numbers instantly instead of waiting on the API at scroll time.
+ */
+export function prefetchVisitorRank(): void {
+  if (typeof window === "undefined") return;
+  void (async () => {
+    const distinctId = await ensurePostHog().catch(() => null);
+    const tzCountry = getCountryCodeFromTimeZone(getViewerTimeZone());
+    const cacheId = distinctId ?? `anon_${tzCountry ?? "none"}`;
+    if (readCachedRank(cacheId)) return;
+    const result = await loadRankShared(distinctId, tzCountry);
+    if (result) writeCachedRank(cacheId, result);
+  })();
 }
 
 export function useVisitorRank(enabled: boolean): {
@@ -152,12 +195,7 @@ export function useVisitorRank(enabled: boolean): {
       setPhase("loading");
 
       try {
-        const result = await fetchRankFromApi(
-          distinctId,
-          tzCountry,
-          false,
-          controller.signal,
-        );
+        const result = await loadRankShared(distinctId, tzCountry);
         if (disposed) return;
 
         if (!result) {

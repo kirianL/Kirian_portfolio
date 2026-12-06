@@ -248,8 +248,12 @@ async function getSnapshot(forceFresh: boolean): Promise<VisitorSnapshot | null>
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  // Browsers always revalidate (max-age=0) so a visitor never sees a stale
+  // count after their own refresh, while the shared edge cache collapses the
+  // expensive PostHog snapshot query to roughly one run per minute instead of
+  // one cold query per serverless instance.
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
 
   if (req.method === "OPTIONS") {
     res.status(204).end();

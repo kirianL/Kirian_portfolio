@@ -201,18 +201,22 @@ export default function RedDitherBanner() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     let rafId = 0;
+    let lastDraw = 0;
     let visible = true;
     const start = performance.now();
 
     const draw = (now: number) => {
       if (!visible) return;
+      if (!reducedMotion) {
+        rafId = requestAnimationFrame(draw);
+        // ~30fps is plenty for a slow fbm drift and halves the GPU cost.
+        if (now - lastDraw < 33) return;
+      }
+      lastDraw = now;
       gl.useProgram(prog);
       gl.uniform1f(uTime, reducedMotion ? 12.0 : (now - SHADER_EPOCH) * 0.001);
       gl.uniform2f(uRes, cssW, cssH);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      if (!reducedMotion) {
-        rafId = requestAnimationFrame(draw);
-      }
     };
 
     const io = new IntersectionObserver(

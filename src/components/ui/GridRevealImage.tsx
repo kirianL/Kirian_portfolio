@@ -10,6 +10,10 @@ interface GridRevealImageProps {
   estimatedDuration?: number;
   style?: React.CSSProperties;
   fetchPriority?: "high" | "low" | "auto";
+  /** Width-descriptor srcset (see coverSrcSet) so cards download only the variant they paint. */
+  srcSet?: string;
+  /** sizes attribute paired with srcSet: the card width the browser should assume. */
+  sizes?: string;
   /**
    * Minimum device pixel ratio multiplier for the canvas backing store.
    * Useful for small tilted thumbnails so downscaled images stay sharp on 1x screens.
@@ -130,12 +134,12 @@ function makeCell(
   };
 }
 
-function buildTree(aspect: number) {
+function buildTree(aspect: number, cells: number = CELLS) {
   const root = makeCell(0, 0, 1, 1, null);
   const leaves: Cell[] = [root];
   const branches: Cell[] = [];
 
-  while (leaves.length < CELLS) {
+  while (leaves.length < cells) {
     let pick = 0;
     let widest = -1;
     for (let i = 0; i < leaves.length; i++) {
@@ -474,6 +478,8 @@ export default function GridRevealImage({
   estimatedDuration = 6000,
   style,
   fetchPriority = "high",
+  srcSet,
+  sizes,
   minDpr = 1,
   prime = false,
   dominantColor,
@@ -578,6 +584,7 @@ export default function GridRevealImage({
       let frameId = 0;
       let running = false;
       let last = 0;
+      let lastPaint = 0;
       let elapsed = 0;
       let eased = 0;
       let split = 0;
@@ -638,6 +645,19 @@ export default function GridRevealImage({
         eased += (target - eased) * (1 - Math.exp(-dt * 5.5));
         const wanted = Math.min(eased, ready ? 1 : WAIT_CAP);
         split += (wanted - split) * (1 - Math.exp(-dt * 4));
+        // Paint at ~30fps: the mosaic is a slow ease, so 60fps canvas work
+        // buys nothing but main-thread time on weaker devices.
+        if (now - lastPaint < 33) {
+          if (ready && !instant && eased > 0.995 && now - loadedAt > COLOR_MS && split > 0.9995) {
+            render(1, now);
+            revealedSources.add(src);
+            stopped = true;
+            running = false;
+            cancelAnimationFrame(frameId);
+          }
+          return;
+        }
+        lastPaint = now;
         render(split, now);
 
         if (ready && !instant && eased > 0.995 && now - loadedAt > COLOR_MS) {
@@ -669,7 +689,12 @@ export default function GridRevealImage({
           return;
         }
         if (!tree) {
-          tree = buildTree(ratio);
+          // Coarse pointers (phones) get a cheaper mosaic: half the tiles,
+          // same split choreography, a fraction of the paint cost.
+          const cellCount = window.matchMedia("(pointer: coarse)").matches
+            ? Math.round(CELLS / 2)
+            : CELLS;
+          tree = buildTree(ratio, cellCount);
           scene.root = tree.root;
           split = 0;
           eased = 0;
@@ -693,7 +718,12 @@ export default function GridRevealImage({
         const sameOrigin = !/^(https?:)?\/\//i.test(url) || url.startsWith(location.origin);
         if (withCors && !sameOrigin) el.crossOrigin = "anonymous";
         el.fetchPriority = fetchPriority;
-        el.decoding = fetchPriority === "high" ? "sync" : "async";
+        // Synchronous decode blocks the main thread for the whole raster;
+        // only shared-element flight targets pay it, everyone else decodes
+        // off the critical path and paints when ready.
+        el.decoding = prime ? "sync" : "async";
+        if (srcSet) el.srcset = srcSet;
+        if (sizes) el.sizes = sizes;
         let handled = false;
         const handleLoad = () => {
           if (handled || cancelled) return;
@@ -758,7 +788,33 @@ export default function GridRevealImage({
         if (el.complete && el.naturalWidth > 0) handleLoad();
       };
 
-      if (src) load(src, true);
+      // Only download once the frame is near the viewport (800px margin covers
+      // the next carousel card and the fold below). Flight targets (prime) and
+      // environments without IntersectionObserver load immediately.
+      let loadGate: IntersectionObserver | null = null;
+      let loadStarted = false;
+      const beginLoad = () => {
+        if (loadStarted || cancelled) return;
+        loadStarted = true;
+        if (src) load(src, true);
+      };
+      if (src) {
+        if (prime || typeof IntersectionObserver !== "function") {
+          beginLoad();
+        } else {
+          loadGate = new IntersectionObserver(
+            (entries) => {
+              if (entries[0]?.isIntersecting) {
+                beginLoad();
+                loadGate?.disconnect();
+                loadGate = null;
+              }
+            },
+            { rootMargin: "800px" },
+          );
+          loadGate.observe(frame);
+        }
+      }
 
       const visibility =
         typeof IntersectionObserver === "function"
@@ -784,6 +840,7 @@ export default function GridRevealImage({
 
       return () => {
         cancelled = true;
+        loadGate?.disconnect();
         if (skeletonTimer !== undefined) window.clearTimeout(skeletonTimer);
         window.removeEventListener(VT_END_EVENT, startSkeleton);
         cancelAnimationFrame(frameId);
@@ -796,7 +853,7 @@ export default function GridRevealImage({
     return () => {
       cleanup?.();
     };
-  }, [src, ratio, prime, dominantColor, fetchPriority, minDpr]);
+  }, [src, ratio, prime, dominantColor, fetchPriority, srcSet, sizes, minDpr]);
 
   return (
     <div
