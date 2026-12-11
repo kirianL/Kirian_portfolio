@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -10,6 +9,7 @@ import SpriteStackCanvas, {
 } from "@/components/experiments/SpriteStackCanvas";
 import TransitionLink from "@/components/ui/TransitionLink";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
+import { getTimeInZone } from "@/lib/viewer-locale";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
 
@@ -22,7 +22,6 @@ interface ExperimentsPageProps {
  * the hero plays the same staggered rise the home column uses. Coming back
  * later in the session lands at rest.
  */
-let labsRevealedOnce = false;
 
 type LabCategoryId = "voxel-art";
 
@@ -68,17 +67,7 @@ const CHROMA_ORDER: ChromaMode[] = ["razer", "spectrum", "reactive", "miami"];
 
 function getCostaRicaTimeState(): { label: string; period: TimeOfDay } {
   try {
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "America/Costa_Rica",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      hourCycle: "h23",
-    }).formatToParts(now);
-    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-    const hour = Number(map.hour === "24" ? 0 : map.hour);
-    const label = `${String(hour).padStart(2, "0")}:${map.minute ?? "00"}`;
+    const { hour, label } = getTimeInZone(new Date(), "America/Costa_Rica");
     const period: TimeOfDay =
       hour >= 6 && hour <= 16 ? "day" : hour >= 17 && hour <= 18 ? "sunset" : "night";
     return { label, period };
@@ -125,8 +114,6 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
   // controls rising in the order the eye travels down the column.
   // The entrance animation always plays on every visit, on every device, so
   // Labs feels consistent with the rest of the site.
-  const skipReveal = React.useMemo(() => false, []);
-
   const titleRef = useLineReveal<HTMLHeadingElement>({
     unit: "words",
     mask: true,
@@ -134,21 +121,18 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
     delay: 40,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const subtitleRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 200,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const selectorRef = useRiseIn<HTMLDivElement>({
     start: "now",
     delay: 240,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
@@ -335,7 +319,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
             </h1>
             <p
               ref={subtitleRef}
-              className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]"
+              className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f58f]"
             >
               {subtitle}
             </p>
@@ -380,7 +364,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                           fill="none"
                           aria-hidden="true"
                           className={`h-3 w-3 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                            isOpen ? "rotate-90 text-[#f5f5f5]" : "text-[#f5f5f547] group-hover:text-[#f5f5f59e]"
+                            isOpen ? "rotate-90 text-[#f5f5f5]" : "text-[#f5f5f58f] group-hover:text-[#f5f5f59e]"
                           }`}
                         >
                           <path
@@ -424,7 +408,7 @@ export default function ExperimentsPage({ lang = "es" }: ExperimentsPageProps) {
                                   className={`font-mono text-[11.5px] tabular-nums relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer ${
                                     active
                                       ? "text-[#d1c5ad]"
-                                      : "text-[#f5f5f547] hover:text-[#f5f5f59e]"
+                                      : "text-[#f5f5f58f] hover:text-[#f5f5f59e]"
                                   }`}
                                 >
                                   {tab.label}

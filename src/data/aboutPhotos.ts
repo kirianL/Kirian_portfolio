@@ -1,5 +1,4 @@
 export type AboutPhotoId =
-  | "portrait"
   | "campus"
   | "graduation"
   | "dog"
@@ -13,6 +12,8 @@ type LocalizedText = {
 export interface AboutPhotoSource {
   id: AboutPhotoId;
   src: string;
+  /** Width-descriptor variants for the small polaroid thumbnail; the lightbox uses full `src`. */
+  srcSet?: string;
   width: number;
   height: number;
   meta: string;
@@ -32,24 +33,9 @@ export interface AboutPhotoSource {
  * the caption carries the memory, the alt tells a screen reader what is there.
  */
 export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
-  portrait: {
-    id: "portrait",
-    src: "/images/about/retrato.jpg",
-    width: 1169,
-    height: 1483,
-    meta: "2026",
-    alt: {
-      en: "Me in glasses, sitting in a car.",
-      es: "Yo con lentes, dentro del carro.",
-    },
-    caption: {
-      en: "How I look these days",
-      es: "Así ando estos días",
-    },
-  },
   campus: {
     id: "campus",
-    src: "/images/about/universidad-latina.jpg",
+    src: "/images/about/universidad-latina.webp",
     width: 480,
     height: 320,
     meta: "ULatina",
@@ -65,7 +51,9 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
   },
   graduation: {
     id: "graduation",
-    src: "/images/about/graduacion-2026.jpg",
+    src: "/images/about/graduacion-2026.webp",
+    srcSet:
+      "/images/about/graduacion-2026-480.webp 480w, /images/about/graduacion-2026-960.webp 960w, /images/about/graduacion-2026.webp 978w",
     width: 978,
     height: 1414,
     meta: "2026",
@@ -80,7 +68,8 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
   },
   dog: {
     id: "dog",
-    src: "/images/about/perro.jpg",
+    src: "/images/about/perro.webp",
+    srcSet: "/images/about/perro-480.webp 480w, /images/about/perro.webp 853w",
     width: 853,
     height: 1280,
     meta: "GPL",
@@ -95,7 +84,9 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
   },
   flags: {
     id: "flags",
-    src: "/images/about/limon-banderas.jpg",
+    src: "/images/about/limon-banderas.webp",
+    srcSet:
+      "/images/about/limon-banderas-480.webp 480w, /images/about/limon-banderas-960.webp 960w, /images/about/limon-banderas.webp 1647w",
     width: 1647,
     height: 2726,
     meta: "LIM",
@@ -112,7 +103,6 @@ export const ABOUT_PHOTOS: Record<AboutPhotoId, AboutPhotoSource> = {
 
 /** Visual order on the page, also used by the lightbox for prev/next. */
 export const ABOUT_GALLERY: AboutPhotoId[] = [
-  "portrait",
   "campus",
   "graduation",
   "dog",

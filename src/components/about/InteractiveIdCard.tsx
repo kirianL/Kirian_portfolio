@@ -34,10 +34,63 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const backWarmedRef = useRef(false);
+  const warmBackImage = useCallback(() => {
+    if (backWarmedRef.current || typeof Image === "undefined") return;
+    backWarmedRef.current = true;
+    const small = new Image();
+    small.src = "/images/about/id-back-880.webp";
+    const mid = new Image();
+    mid.src = "/images/about/id-back-1200.webp";
+    const full = new Image();
+    full.src = "/images/about/id-back.webp";
+  }, []);
   const pointerTypeRef = useRef<string>("mouse");
   const pointerDownRef = useRef<boolean>(false);
   const pointerDraggedRef = useRef<boolean>(false);
   const pointerStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const stageRectRef = useRef<DOMRect | null>(null);
+  const pointerRafRef = useRef(0);
+  const pendingPointerRef = useRef<{
+    x: number;
+    y: number;
+    isTouch: boolean;
+  } | null>(null);
+
+  const measureStage = useCallback(() => {
+    const el = stageRef.current;
+    if (!el) {
+      stageRectRef.current = null;
+      return null;
+    }
+    try {
+      stageRectRef.current = el.getBoundingClientRect();
+    } catch {
+      stageRectRef.current = null;
+    }
+    return stageRectRef.current;
+  }, []);
+
+  const cancelPendingPointer = useCallback(() => {
+    pendingPointerRef.current = null;
+    if (pointerRafRef.current) {
+      cancelAnimationFrame(pointerRafRef.current);
+      pointerRafRef.current = 0;
+    }
+  }, []);
+
+  useEffect(() => {
+    const invalidate = () => {
+      stageRectRef.current = null;
+    };
+    window.addEventListener("scroll", invalidate, { passive: true });
+    window.addEventListener("resize", invalidate, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", invalidate);
+      window.removeEventListener("resize", invalidate);
+      cancelPendingPointer();
+    };
+  }, [cancelPendingPointer]);
 
   const rawX = useMotionValue(0.5);
   const rawY = useMotionValue(0.5);
@@ -135,10 +188,8 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
   const updatePointerTarget = useCallback(
     (clientX: number, clientY: number, isTouch: boolean) => {
       if (reducedMotion || flippingRef.current) return;
-      const el = stageRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      const rect = stageRectRef.current ?? measureStage();
+      if (!rect || !rect.width || !rect.height) return;
 
       const px = clamp01((clientX - rect.left) / rect.width);
       const py = clamp01((clientY - rect.top) / rect.height);
@@ -158,7 +209,7 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
         rawY.set(py);
       }
     },
-    [rawX, rawY, hoverRaw, reducedMotion],
+    [rawX, rawY, hoverRaw, reducedMotion, measureStage],
   );
 
   const resetPointerTarget = useCallback(() => {
@@ -183,7 +234,24 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
     return () => controls.stop();
   }, [isFlipped, reducedMotion, flipVal, resetPointerTarget]);
 
+  const schedulePointerTarget = (clientX: number, clientY: number, isTouch: boolean) => {
+    pendingPointerRef.current = { x: clientX, y: clientY, isTouch };
+    if (pointerRafRef.current) return;
+    pointerRafRef.current = requestAnimationFrame(() => {
+      pointerRafRef.current = 0;
+      const pending = pendingPointerRef.current;
+      pendingPointerRef.current = null;
+      if (pending) updatePointerTarget(pending.x, pending.y, pending.isTouch);
+    });
+  };
+
+  const handlePointerEnter = () => {
+    measureStage();
+    warmBackImage();
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    measureStage();
     pointerTypeRef.current = e.pointerType;
     if (e.pointerType !== "mouse") {
       pointerDownRef.current = true;
@@ -199,7 +267,7 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse") {
-      updatePointerTarget(e.clientX, e.clientY, false);
+      schedulePointerTarget(e.clientX, e.clientY, false);
       return;
     }
     if (!pointerDownRef.current) return;
@@ -213,10 +281,11 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
     }
     // Always follow the finger once contact is down, so the tilt feels live
     // even before the drag threshold is crossed.
-    updatePointerTarget(e.clientX, e.clientY, true);
+    schedulePointerTarget(e.clientX, e.clientY, true);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    cancelPendingPointer();
     if (e.pointerType === "mouse") return;
     pointerDownRef.current = false;
     try {
@@ -234,6 +303,7 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
   };
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    cancelPendingPointer();
     if (e.pointerType === "mouse" && !flippingRef.current) {
       resetPointerTarget();
     }
@@ -263,6 +333,8 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerLeave}
+        onPointerEnter={handlePointerEnter}
+        onFocus={warmBackImage}
         className="id-card-stage max-w-[400px] sm:max-w-[440px]"
       >
         <motion.div
@@ -299,6 +371,8 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
             <div className="id-card-clip">
               <img
                 src="/images/about/id-front.webp"
+                srcSet="/images/about/id-front-880.webp 880w, /images/about/id-front-1200.webp 1200w, /images/about/id-front.webp 1600w"
+                sizes="(max-width: 640px) min(92vw, 400px), 440px"
                 alt={
                   isEs
                     ? "Frente de la cédula costarricense de Kirian Ariel Luna Quirós sin datos sensibles"
@@ -344,6 +418,8 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
             <div className="id-card-clip">
               <img
                 src="/images/about/id-back.webp"
+                srcSet="/images/about/id-back-880.webp 880w, /images/about/id-back-1200.webp 1200w, /images/about/id-back.webp 1600w"
+                sizes="(max-width: 640px) min(92vw, 400px), 440px"
                 alt={
                   isEs
                     ? "Reverso de la cédula costarricense de Kirian Ariel Luna Quirós sin datos sensibles"
@@ -351,7 +427,7 @@ export default function InteractiveIdCard({ lang }: InteractiveIdCardProps) {
                 }
                 width={1600}
                 height={1009}
-                loading="eager"
+                loading="lazy"
                 decoding="async"
                 draggable={false}
                 className="id-card-artwork"

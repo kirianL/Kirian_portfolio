@@ -6,13 +6,19 @@ import {
   type CSSProperties,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "motion/react";
+import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion";
 import "slot-text/style.css";
 import { SlotText } from "slot-text/react";
+import * as React from "react";
 import CountryFlag from "@/components/ui/CountryFlag";
-import DitherField from "@/components/ui/DitherField";
+import CopyCheckIcon from "@/components/ui/CopyCheckIcon";
+
+const DitherField = React.lazy(() => import("@/components/ui/DitherField"));
 import TransitionLink from "@/components/ui/TransitionLink";
-import { dictionaries } from "@/data/data";
+import { CONTACT } from "@/data/contact";
+import { copyText } from "@/lib/clipboard";
+import { getLenis } from "@/lib/lenis";
+import { toggleLanguagePath, withLocale } from "@/lib/localePath";
 import {
   formatCountryName,
   useVisitorRank,
@@ -30,60 +36,6 @@ interface SiteFooterProps {
   activeRoute?: FooterRouteId;
 }
 
-function CopyCheckIcon({ copied }: { copied: boolean }) {
-  const reducedMotion = useReducedMotion() ?? false;
-  const transition = reducedMotion
-    ? { duration: 0 }
-    : {
-        d: { type: "spring" as const, stiffness: 420, damping: 32, mass: 0.75 },
-        opacity: { duration: 0.14, ease: [0.23, 1, 0.32, 1] as const },
-      };
-
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
-        copied ? "text-[#34d399]" : "text-[#d1c5ad]/75"
-      }`}
-    >
-      <motion.path
-        initial={false}
-        animate={{
-          d: copied
-            ? "M 4.5 12.5 L 9.5 17.5 L 14.5 12.5 L 19.5 7.5"
-            : "M 9 9 L 9 20 L 20 20 L 20 9",
-          opacity: 1,
-        }}
-        transition={transition}
-      />
-      <motion.path
-        initial={false}
-        animate={{
-          d: copied ? "M 9.5 17.5 L 19.5 7.5" : "M 9 9 L 20 9",
-          opacity: copied ? 0 : 1,
-        }}
-        transition={transition}
-      />
-      <motion.path
-        initial={false}
-        animate={{
-          d: copied
-            ? "M 4.5 12.5 L 4.5 12.5 L 9.5 17.5 L 14.5 12.5 L 14.5 12.5"
-            : "M 5.5 15 L 4 15 L 4 4 L 15 4 L 15 5.5",
-          opacity: copied ? 0 : 1,
-        }}
-        transition={transition}
-      />
-    </svg>
-  );
-}
-
 function DiagonalArrowIcon() {
   return (
     <svg
@@ -99,26 +51,6 @@ function DiagonalArrowIcon() {
       <path d="M5 11L11 5M6 5h5v5" />
     </svg>
   );
-}
-
-function toggleLanguagePath(pathname: string, targetEs: boolean): string {
-  const clean = pathname.replace(/\/+$/, "") || "/";
-  if (targetEs) {
-    if (clean === "/es" || clean.startsWith("/es/")) return clean;
-    if (clean === "/experiments") return "/es/experimentos";
-    if (clean === "/experimentos") return "/es/experimentos";
-    if (clean === "/") return "/es/";
-    return `/es${clean}`;
-  }
-
-  if (clean === "/es") return "/";
-  if (clean.startsWith("/es/")) {
-    const stripped = clean.slice(3) || "/";
-    if (stripped === "/experimentos") return "/experiments";
-    return stripped;
-  }
-  if (clean === "/experimentos") return "/experiments";
-  return clean;
 }
 
 interface FooterNavItemProps {
@@ -157,18 +89,18 @@ function FooterNavItem({ href, label, active }: FooterNavItemProps) {
  */
 export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
   const isEs = lang === "es";
-  const data = dictionaries[isEs ? "ES" : "EN"];
   const year = new Date().getFullYear();
 
   const location = useLocation();
   const navigate = useNavigate();
-  const reducedMotion = useReducedMotion() ?? false;
+  const reducedMotion = usePrefersReducedMotion();
 
   const footerRef = useRef<HTMLElement | null>(null);
   const rankBlockRef = useRef<HTMLDivElement | null>(null);
   const [sizerNode, setSizerNode] = useState<HTMLSpanElement | null>(null);
   const [labelWidth, setLabelWidth] = useState<number>(0);
   const [footerNearViewport, setFooterNearViewport] = useState(false);
+  const [showDither, setShowDither] = useState(false);
   const [rankVisible, setRankVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<number | null>(null);
@@ -199,6 +131,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
     const el = footerRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setFooterNearViewport(true);
+      setShowDither(true);
       return;
     }
 
@@ -206,10 +139,11 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           setFooterNearViewport(true);
+          setShowDither(true);
           observer.disconnect();
         }
       },
-      { rootMargin: "320px 0px" },
+      { rootMargin: "400px 0px" },
     );
     observer.observe(el);
 
@@ -275,33 +209,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
   });
 
   const handleCopyEmail = useCallback(async () => {
-    const email = data.contact.email;
-    let ok = false;
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(email);
-        ok = true;
-      } catch {
-        ok = false;
-      }
-    }
-    if (!ok) {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = email;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.top = "-9999px";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        ta.setSelectionRange(0, email.length);
-        ok = document.execCommand("copy");
-        document.body.removeChild(ta);
-      } catch {
-        ok = false;
-      }
-    }
+    const ok = await copyText(CONTACT.email);
     if (!ok) return;
 
     playSound("success");
@@ -311,7 +219,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
       setCopied(false);
       copiedTimerRef.current = null;
     }, 1800);
-  }, [data.contact.email]);
+  }, []);
 
   const handleSwitchLang = () => {
     const targetEs = !isEs;
@@ -328,9 +236,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
   };
 
   const handleBackToTop = () => {
-    const lenis = (
-      window as unknown as { __lenis?: { scrollTo?: (y: number) => void } }
-    ).__lenis;
+    const lenis = getLenis();
     if (lenis?.scrollTo && !reducedMotion) {
       lenis.scrollTo(0);
     } else {
@@ -342,23 +248,23 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
   };
 
   const navRoutes: Array<{ id: FooterRouteId; href: string; label: string }> = [
-    { id: "home", href: isEs ? "/es/" : "/", label: isEs ? "Inicio" : "Home" },
+    { id: "home", href: withLocale("/", isEs), label: isEs ? "Inicio" : "Home" },
     {
       id: "projects",
-      href: isEs ? "/es/projects" : "/projects",
+      href: withLocale("/projects", isEs),
       label: isEs ? "Proyectos" : "Projects",
     },
     {
       id: "labs",
-      href: isEs ? "/es/experimentos" : "/experiments",
+      href: withLocale("/experiments", isEs),
       label: "Labs",
     },
     {
       id: "about",
-      href: isEs ? "/es/about" : "/about",
+      href: withLocale("/about", isEs),
       label: isEs ? "Sobre mí" : "About",
     },
-    { id: "blog", href: isEs ? "/es/blog" : "/blog", label: "Blog" },
+    { id: "blog", href: withLocale("/blog", isEs), label: "Blog" },
   ];
 
   const localizedCountry =
@@ -370,22 +276,9 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
     ? isEs
       ? "Copiado"
       : "Copied"
-    : data.contact.email;
+    : CONTACT.email;
 
-  return (
-    <footer
-      ref={footerRef}
-      className="site-footer relative bg-[#0a0a0a] text-[#f5f5f5]"
-      style={
-        {
-          "--dh-bg": "#0a0a0a",
-          "--dh-fg": "#f5f5f5",
-          "--dh-accent": "#0085ff",
-          "--dh-muted": "#f5f5f594",
-        } as CSSProperties
-      }
-    >
-      <DitherField variant="footer" className="site-footer-field">
+  const footerContent = (<>
         <div
           className="work-col-header mx-auto px-6 sm:px-0 pt-12 sm:pt-14 border-t border-white/[0.08]"
           style={{ paddingBottom: "calc(var(--footer-dither-h) + 28px)" }}
@@ -415,12 +308,12 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                 data-cuelume-press="tick"
                 aria-label={
                   isEs
-                    ? `Copiar correo ${data.contact.email}`
-                    : `Copy email ${data.contact.email}`
+                    ? `Copiar correo ${CONTACT.email}`
+                    : `Copy email ${CONTACT.email}`
                 }
                 className="site-footer-copy max-w-full font-mono text-[12.5px] leading-none"
               >
-                <CopyCheckIcon copied={copied} />
+                <CopyCheckIcon copied={copied} className={copied ? "text-[#34d399]" : "text-[#d1c5ad]/75"} />
                 <span
                   ref={setSizerNode}
                   aria-hidden="true"
@@ -428,16 +321,10 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                 >
                   {copyLabel}
                 </span>
-                <motion.span
+                <span
                   aria-hidden="true"
-                  initial={false}
-                  animate={{ width: labelWidth > 0 ? labelWidth : "auto" }}
-                  transition={
-                    reducedMotion
-                      ? { duration: 0 }
-                      : { duration: 0.34, ease: [0.23, 1, 0.32, 1] }
-                  }
-                  className={`inline-flex h-[18px] min-w-0 items-center overflow-hidden whitespace-nowrap transition-colors duration-200 ${
+                  style={{ width: labelWidth > 0 ? labelWidth : undefined }}
+                  className={`footer-copy-label-width inline-flex h-[18px] min-w-0 items-center overflow-hidden whitespace-nowrap transition-colors duration-200 ${
                     copied ? "text-[#34d399]" : "text-inherit"
                   }`}
                 >
@@ -453,7 +340,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                       interrupt: true,
                     }}
                   />
-                </motion.span>
+                </span>
                 <span role="status" className="sr-only">
                   {copied
                     ? isEs
@@ -465,7 +352,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-hero-sans text-[13.5px] leading-none">
                 <a
-                  href={data.contact.github}
+                  href={CONTACT.github}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cuelume-press="page"
@@ -475,7 +362,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                   <DiagonalArrowIcon />
                 </a>
                 <a
-                  href={data.contact.linkedin}
+                  href={CONTACT.linkedin}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cuelume-press="page"
@@ -485,7 +372,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                   <DiagonalArrowIcon />
                 </a>
                 <a
-                  href={data.contact.twitter}
+                  href={CONTACT.twitter}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-cuelume-press="page"
@@ -731,7 +618,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
                   type="button"
                   onClick={handleSwitchLang}
                   data-cuelume-press="tick"
-                  aria-label={isEs ? "Cambiar a inglés" : "Switch to Spanish"}
+                  aria-label={isEs ? "EN, cambiar a inglés" : "ES, switch to Spanish"}
                   className="site-footer-utility"
                 >
                   <span>{isEs ? "EN" : "ES"}</span>
@@ -765,7 +652,30 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
             </div>
           </div>
         </div>
-      </DitherField>
+      </>);
+
+  return (
+    <footer
+      ref={footerRef}
+      className="site-footer relative bg-[#0a0a0a] text-[#f5f5f5]"
+      style={
+        {
+          "--dh-bg": "#0a0a0a",
+          "--dh-fg": "#f5f5f5",
+          "--dh-accent": "#0085ff",
+          "--dh-muted": "#f5f5f594",
+          "--footer-dither-h": "clamp(136px, 16vw, 184px)",
+        } as CSSProperties
+      }
+    >
+      <section className="dh-dither dh-dither--footer">
+        {showDither && (
+          <React.Suspense fallback={null}>
+            <DitherField />
+          </React.Suspense>
+        )}
+        <div className="dh-dither-content">{footerContent}</div>
+      </section>
     </footer>
   );
 }

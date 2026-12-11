@@ -1,5 +1,6 @@
 import * as React from "react";
 import TransitionLink from "@/components/ui/TransitionLink";
+import { getLenis } from "@/lib/lenis";
 import { prefetchRoute, useTrajectoryPrefetch } from "@/lib/prefetch";
 
 export interface HeroNavLinksProps {
@@ -58,9 +59,7 @@ export default function HeroNavLinks({ lang, active }: HeroNavLinksProps) {
   );
 
   const scrollPageTop = () => {
-    const lenis = (
-      window as unknown as { __lenis?: { scrollTo?: (y: number) => void } }
-    ).__lenis;
+    const lenis = getLenis();
     if (lenis?.scrollTo) {
       lenis.scrollTo(0);
     } else {

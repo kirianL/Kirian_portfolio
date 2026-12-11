@@ -8,14 +8,10 @@ import {
 
 interface SoundToggleProps {
   lang?: "EN" | "ES";
-  variant?: "hero" | "navbar";
 }
 
-/** Discreet speaker toggle shared by the hero top bar and the navbar. */
-export default function SoundToggle({
-  lang = "EN",
-  variant = "hero",
-}: SoundToggleProps) {
+/** Discreet speaker toggle shared by the hero top bar. */
+export default function SoundToggle({ lang = "EN" }: SoundToggleProps) {
   const [enabled, setEnabled] = useState(() => isSoundEnabled());
 
   useEffect(() => subscribeSound(setEnabled), []);
@@ -31,10 +27,7 @@ export default function SoundToggle({
     if (next) playSound("tick");
   };
 
-  const variantClass =
-    variant === "navbar"
-      ? "min-w-7 min-h-7 p-1.5 text-grayscale-10 hover:text-grayscale-12 dark:text-grayscale-11 dark:hover:text-grayscale-12"
-      : "w-[18px] h-[18px] text-[#f5f5f59e] hover:text-[#f5f5f5]";
+  const variantClass = "w-[18px] h-[18px] text-[#f5f5f59e] hover:text-[#f5f5f5]";
 
   return (
     <button

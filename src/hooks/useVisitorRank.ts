@@ -268,22 +268,6 @@ export function useVisitorRank(enabled: boolean): {
   return { phase, data };
 }
 
-export function formatOrdinalEn(n: number): string {
-  try {
-    const pr = new Intl.PluralRules("en", { type: "ordinal" });
-    const suffixes: Record<string, string> = {
-      one: "st",
-      two: "nd",
-      few: "rd",
-      other: "th",
-    };
-    const rule = pr.select(n);
-    return `${n}${suffixes[rule] ?? "th"}`;
-  } catch {
-    return `#${n}`;
-  }
-}
-
 export function formatCountryName(
   countryCode: string | null,
   fallbackName: string | null,

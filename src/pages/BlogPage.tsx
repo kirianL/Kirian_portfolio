@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
@@ -20,7 +19,6 @@ export default function BlogPage({ lang }: BlogPageProps) {
   });
 
   // Entrance animation consistent with other editorial pages
-  const skipReveal = React.useMemo(() => false, []);
   const titleRef = useLineReveal<HTMLHeadingElement>({
     unit: "words",
     mask: true,
@@ -28,14 +26,12 @@ export default function BlogPage({ lang }: BlogPageProps) {
     delay: 40,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const subtitleRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 200,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const listRef = useRiseIn<HTMLDivElement>({
@@ -43,7 +39,6 @@ export default function BlogPage({ lang }: BlogPageProps) {
     delay: 280,
     distance: 12,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
@@ -66,7 +61,7 @@ export default function BlogPage({ lang }: BlogPageProps) {
             </h1>
             <p
               ref={subtitleRef}
-              className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]"
+              className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f58f]"
             >
               {isEs
                 ? "Próximamente artículos, tutoriales y notas técnicas."

@@ -1,10 +1,10 @@
-import * as React from "react";
 import { playSound } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 import CentralHero from "@/components/hero/CentralHero";
 import SelectedWorkCarousel from "@/components/home/SelectedWorkCarousel";
 import WorkHistorySection from "@/components/home/WorkHistorySection";
 import OpenSourceSection from "@/components/home/OpenSourceSection";
-import { dictionaries } from "@/data/data";
+import { CONTACT, SITE_OWNER_NAME } from "@/data/contact";
 import { professionalServiceSchema } from "@/lib/seo";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 
@@ -14,7 +14,6 @@ interface HomePageProps {
 
 export default function HomePage({ lang }: HomePageProps) {
   const isEs = lang === "es";
-  const data = dictionaries[isEs ? "ES" : "EN"];
 
   useDocumentMeta({
     title: isEs
@@ -29,36 +28,7 @@ export default function HomePage({ lang }: HomePageProps) {
   });
 
   const handleCopyEmail = async (email: string): Promise<boolean> => {
-    if (!email) return false;
-
-    let copied = false;
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(email);
-        copied = true;
-      } catch {
-        copied = false;
-      }
-    }
-
-    if (!copied) {
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = email;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.top = "-9999px";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        textarea.setSelectionRange(0, email.length);
-        copied = document.execCommand("copy");
-        document.body.removeChild(textarea);
-      } catch {
-        copied = false;
-      }
-    }
-
+    const copied = await copyText(email);
     if (copied) playSound("success");
     return copied;
   };
@@ -75,7 +45,7 @@ export default function HomePage({ lang }: HomePageProps) {
       >
         <CentralHero
           lang={isEs ? "ES" : "EN"}
-          name={data.name}
+          name={SITE_OWNER_NAME}
           pronunciation="/ˈkiː.ɹi.ɑːn ˈluː.nɑː/"
           roles={
             isEs
@@ -85,7 +55,7 @@ export default function HomePage({ lang }: HomePageProps) {
           basedInPrefix={isEs ? "Basado en" : "Based in"}
           basedInLocation="Costa Rica"
           socialLabel="twitter"
-          socialUrl={data.contact.twitter}
+          socialUrl={CONTACT.twitter}
           rolePrefix={
             isEs
               ? "Actualmente trabajando como ingeniero de software"
@@ -126,16 +96,16 @@ export default function HomePage({ lang }: HomePageProps) {
             before: isEs ? "El resto de ese trabajo vive en" : "The rest of that work lives on",
             linkLabel: "GitHub",
             after: isEs ? ", un commit a la vez." : ", one commit at a time.",
-            url: data.contact.github,
+            url: CONTACT.github,
           }}
           reachOutPrefix={isEs ? "Escríbeme a" : "Reach out to me at"}
-          email={data.contact.email}
-          discordUrl={data.contact.discord}
-          discordUser={data.contact.discordUser}
+          email={CONTACT.email}
+          discordUrl={CONTACT.discord}
+          discordUser={CONTACT.discordUser}
           instagramUrl="https://www.instagram.com/kiluzie/"
-          linkedinUrl={data.contact.linkedin}
-          ctaPrimaryLabel={isEs ? "agendar llamada" : "book a call"}
-          ctaPrimaryHref={isEs ? "/es/contact" : "/contact"}
+          linkedinUrl={CONTACT.linkedin}
+          ctaPrimaryLabel={isEs ? "escríbeme" : "email me"}
+          ctaPrimaryHref={`mailto:${CONTACT.email}`}
           ctaSecondaryLabel={isEs ? "ver mi trabajo" : "view my work"}
           ctaSecondaryHref={isEs ? "/es/projects" : "/projects"}
           onCopyEmail={handleCopyEmail}

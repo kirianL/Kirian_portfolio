@@ -29,6 +29,21 @@ const OPEN_SOURCE_REPOS: OpenSourceRepo[] = [
 
 const INITIAL_VISIBLE = 4;
 
+const STATS_CACHE_KEY = "opensource-stats-v1";
+
+function readCachedRepos(): OpenSourceRepo[] | null {
+  try {
+    const raw = window.sessionStorage.getItem(STATS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) && parsed.length > 0
+      ? (parsed as OpenSourceRepo[])
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function formatCount(count: number): string {
   if (count >= 1000) {
     const k = count / 1000;
@@ -40,9 +55,35 @@ function formatCount(count: number): string {
 export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
   const isEs = lang === "es";
   const [showAll, setShowAll] = React.useState(false);
-  const [repos, setRepos] = React.useState<OpenSourceRepo[]>(OPEN_SOURCE_REPOS);
+  const [repos, setRepos] = React.useState<OpenSourceRepo[]>(
+    () => readCachedRepos() ?? OPEN_SOURCE_REPOS,
+  );
+  const sectionRef = React.useRef<HTMLElement | null>(null);
+  const [nearViewport, setNearViewport] = React.useState(false);
+
+  // The GitHub/npm stats are far below the fold: only fetch them once the
+  // section approaches the viewport instead of competing with LCP bandwidth.
+  React.useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   React.useEffect(() => {
+    if (!nearViewport) return;
     let cancelled = false;
 
     Promise.all(
@@ -83,13 +124,19 @@ export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
         return { ...item, stars, downloads };
       }),
     ).then((updated) => {
-      if (!cancelled) setRepos(updated);
+      if (cancelled) return;
+      setRepos(updated);
+      try {
+        window.sessionStorage.setItem(STATS_CACHE_KEY, JSON.stringify(updated));
+      } catch {
+        /* private mode — stats still render for this visit */
+      }
     });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [nearViewport]);
 
   const heading = isEs
     ? "Open source que hice con un poco de café"
@@ -115,6 +162,7 @@ export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
 
   return (
     <section
+      ref={sectionRef}
       id="open-source"
       aria-label={isEs ? "Proyectos Open Source" : "Open Source Projects"}
       className="work-history work-col-header mx-auto px-6 sm:px-0 pb-24 sm:pb-32"

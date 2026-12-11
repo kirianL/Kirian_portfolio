@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-grayscale="slate" data-accent="blue">
+<html lang="en" class="dark" data-grayscale="slate" data-accent="blue">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -7,21 +7,16 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0a0a0a" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!-- Immediate Zero-FOUC Theme Initializer (Runs before render) -->
     <script>
       (function () {
-        var saved = localStorage.getItem("theme");
-        var prefersDark =
-          window.matchMedia &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var isDark = saved ? saved === "dark" : prefersDark;
-
-        document.documentElement.classList.add("js");
-        document.documentElement.classList.toggle("dark", isDark);
+        document.documentElement.classList.add("js", "dark");
         document.documentElement.style.colorScheme = "dark";
         document.documentElement.style.backgroundColor = "#0a0a0a";
+        if (location.pathname === "/es" || location.pathname.startsWith("/es/")) document.documentElement.lang = "es";
       })();
     </script>
     <style>
@@ -46,13 +41,9 @@
       href="/fonts/inter-latin-400-600.woff2"
       crossorigin
     />
-    <link
-      rel="preload"
-      as="font"
-      type="font/woff2"
-      href="/fonts/plexmono-latin-400.woff2"
-      crossorigin
-    />
+    <!-- Plex Mono intentionally not preloaded: it swaps in without blocking
+         the hero (Instrument Serif is the LCP face and stays preloaded). -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-latin-400.woff2" crossorigin />
     <style>
       /* latin subsets only: other scripts fall back to the system stack */
       @font-face {
@@ -126,8 +117,6 @@
           U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
       }
     </style>
-    <link rel="dns-prefetch" href="https://api.lanyard.rest" />
-    <link rel="dns-prefetch" href="https://i.scdn.co" />
 
     <!-- Core SEO Meta Tags -->
     <title>Kirian Luna | Software Engineer</title>
@@ -199,7 +188,7 @@
     <meta name="twitter:creator" content="@kiriandev" />
 
     <!-- Structured Data (JSON-LD) -->
-    <script type="application/ld+json">
+    <script id="structured-data-jsonld" type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "Person",
@@ -224,11 +213,11 @@
         <section>
           <h2>Selected Work</h2>
           <ul>
-            <li>KoraGrid — Real-time Energy Telemetry &amp; ESG Platform</li>
-            <li>CustomerUp — Customer Experience &amp; Feedback Platform</li>
-            <li>Kora Finance — Financial Management &amp; Analytics</li>
-            <li>Alder Psicología — Clinical Psychology &amp; Wellness Platform</li>
-            <li>GigBlades — SaaS platform for DJs with bookings and self-managed dashboards</li>
+            <li>KoraGrid — Real-time Energy Telemetry &amp; ESG Control</li>
+            <li>Customerup — First-Party Data Platform in Costa Rica</li>
+            <li>Kora — Multi-Bank Treasury, Colones &amp; SINPE</li>
+            <li>Alder Psicología — Clinical Care in Costa Rica</li>
+            <li>M&amp;P — Méndez &amp; Palacios Private Advisory</li>
           </ul>
         </section>
       </main>

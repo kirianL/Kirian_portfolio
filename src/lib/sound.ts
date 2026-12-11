@@ -10,7 +10,7 @@ import { play, setEnabled, setVolume, type SoundName } from "cuelume";
  * declarative `data-cuelume-*` attributes stay muted as well.
  */
 
-export const DEFAULT_SOUND_VOLUME = 0.38;
+const DEFAULT_SOUND_VOLUME = 0.38;
 
 const STORAGE_KEY = "portfolio_sound_enabled";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -153,7 +153,7 @@ export function playSound(sound: SoundName = "tick"): void {
  * Called on the first user gesture. Creates/resumes the shared AudioContext
  * with a near-silent blip, then flushes anything queued before the gesture.
  */
-export function unlockSound(): void {
+function unlockSound(): void {
   if (!enabled) return;
   if (!hasActivation()) return;
   if (unlocked) return;
@@ -168,7 +168,26 @@ export function unlockSound(): void {
   if (!enabled) return;
   if (hasActivation()) {
     try {
-      getPencilContext();
+      const ctx = getPencilContext();
+      if (ctx) {
+        // Pre-generate the 1.4s pencil buffer during idle time so the first
+        // hover stroke never pays the sample loop on the gesture path.
+        const generateBuffer = () => {
+          try {
+            getPencilBuffer(ctx);
+          } catch {
+            /* a later stroke will generate it on demand */
+          }
+        };
+        const winIdle = window as unknown as {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        };
+        if (typeof winIdle.requestIdleCallback === "function") {
+          winIdle.requestIdleCallback(generateBuffer, { timeout: 2000 });
+        } else {
+          window.setTimeout(generateBuffer, 800);
+        }
+      }
     } catch {
       /* ignore — pencil audio will try again on hover if available */
     }

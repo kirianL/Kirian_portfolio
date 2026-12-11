@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export type ExperimentId = "ps1" | "black-star-line" | "ornata" | "cesar-setup";
 export type LightingMode = "neon" | "studio" | "flat";
@@ -174,20 +174,13 @@ function hsvToRgb(hDeg: number, s: number, v: number): [number, number, number] 
   const c = v * s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = v - c;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  if (h < 60) [r, g, b] = [c, x, 0];
-  else if (h < 120) [r, g, b] = [x, c, 0];
-  else if (h < 180) [r, g, b] = [0, c, x];
-  else if (h < 240) [r, g, b] = [0, x, c];
-  else if (h < 300) [r, g, b] = [x, 0, c];
-  else [r, g, b] = [c, 0, x];
-  return [
-    Math.round((r + m) * 255),
-    Math.round((g + m) * 255),
-    Math.round((b + m) * 255),
-  ];
+  const to255 = (value: number) => Math.round((value + m) * 255);
+  if (h < 60) return [to255(c), to255(x), to255(0)];
+  if (h < 120) return [to255(x), to255(c), to255(0)];
+  if (h < 180) return [to255(0), to255(c), to255(x)];
+  if (h < 240) return [to255(0), to255(x), to255(c)];
+  if (h < 300) return [to255(x), to255(0), to255(c)];
+  return [to255(c), to255(0), to255(x)];
 }
 
 function mapCodeToKeyPart(code: string, key: string): { part: string; label: string } {
@@ -686,7 +679,13 @@ export default function SpriteStackCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const offCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const onKeyActivityRef = useRef(onKeyActivity);
-  onKeyActivityRef.current = onKeyActivity;
+  useLayoutEffect(() => {
+    onKeyActivityRef.current = onKeyActivity;
+  }, [onKeyActivity]);
+  const onMetaLoadedRef = useRef(onMetaLoaded);
+  useLayoutEffect(() => {
+    onMetaLoadedRef.current = onMetaLoaded;
+  }, [onMetaLoaded]);
 
   const rigRef = useRef<{
     bounds: { w: number; l: number; h: number };
@@ -696,6 +695,11 @@ export default function SpriteStackCanvas({
   } | null>(null);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [prevBasePath, setPrevBasePath] = useState(basePath);
+  if (prevBasePath !== basePath) {
+    setPrevBasePath(basePath);
+    setStatus("loading");
+  }
   const [size, setSize] = useState({ width: 540, height: 420 });
 
   const stateRef = useRef({
@@ -745,37 +749,38 @@ export default function SpriteStackCanvas({
   });
 
   const prevChannelRef = useRef(channel);
-  if (prevChannelRef.current !== channel) {
-    prevChannelRef.current = channel;
-    if (powerOn && experiment === "ps1") {
-      stateRef.current.staticTimer = 0.24;
-      stateRef.current.remoteFlash = 0.22;
-    }
-  }
-
   const prevPowerRef = useRef(powerOn);
-  if (prevPowerRef.current !== powerOn) {
-    prevPowerRef.current = powerOn;
-    if (experiment === "ps1") {
-      stateRef.current.remoteFlash = 0.22;
-      if (powerOn && lidOpen) {
-        stateRef.current.discSpeed = Math.max(stateRef.current.discSpeed, 280);
+  useLayoutEffect(() => {
+    const st = stateRef.current;
+    if (prevChannelRef.current !== channel) {
+      prevChannelRef.current = channel;
+      if (powerOn && experiment === "ps1") {
+        st.staticTimer = 0.24;
+        st.remoteFlash = 0.22;
       }
     }
-  }
-
-  stateRef.current.experiment = experiment;
-  stateRef.current.autoRotate = autoRotate;
-  stateRef.current.lightingMode = lightingMode;
-  stateRef.current.explodeTarget = explode;
-  stateRef.current.lidOpen = lidOpen;
-  stateRef.current.powerOn = powerOn;
-  stateRef.current.channel = channel;
-  stateRef.current.timeOfDay = timeOfDay;
-  stateRef.current.fireMode = fireMode;
-  stateRef.current.cesarNight = cesarNight;
-  stateRef.current.chromaMode = chromaMode;
-  stateRef.current.wristRestAttached = wristRestAttached;
+    if (prevPowerRef.current !== powerOn) {
+      prevPowerRef.current = powerOn;
+      if (experiment === "ps1") {
+        st.remoteFlash = 0.22;
+        if (powerOn && lidOpen) {
+          st.discSpeed = Math.max(st.discSpeed, 280);
+        }
+      }
+    }
+    st.experiment = experiment;
+    st.autoRotate = autoRotate;
+    st.lightingMode = lightingMode;
+    st.explodeTarget = explode;
+    st.lidOpen = lidOpen;
+    st.powerOn = powerOn;
+    st.channel = channel;
+    st.timeOfDay = timeOfDay;
+    st.fireMode = fireMode;
+    st.cesarNight = cesarNight;
+    st.chromaMode = chromaMode;
+    st.wristRestAttached = wristRestAttached;
+  });
 
   const scratchRef = useRef<{
     aw: number;
@@ -803,10 +808,18 @@ export default function SpriteStackCanvas({
     decalScratch: new Uint32Array(0),
   });
 
+  // Reactive, not read-once: toggling the OS preference mid-session must
+  // rest the loop (and wake it once so a prop change still paints).
   useEffect(() => {
-    stateRef.current.reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof window === "undefined") return;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => {
+      stateRef.current.reducedMotion = query.matches;
+      stateRef.current.wake();
+    };
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
   }, []);
 
   // Reset camera pose cleanly when switching experiment
@@ -958,7 +971,6 @@ export default function SpriteStackCanvas({
 
   useEffect(() => {
     let cancelled = false;
-    setStatus("loading");
 
     const loadRig = async () => {
       try {
@@ -1021,7 +1033,7 @@ export default function SpriteStackCanvas({
         stateRef.current.bloomStart = performance.now();
         stateRef.current.bloomDone = stateRef.current.reducedMotion;
 
-        onMetaLoaded?.({
+        onMetaLoadedRef.current?.({
           partsCount: loadedParts.length,
           totalVoxels,
           bounds: manifest.bounds,
@@ -1039,7 +1051,7 @@ export default function SpriteStackCanvas({
     return () => {
       cancelled = true;
     };
-  }, [basePath, onMetaLoaded]);
+  }, [basePath]);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -1112,6 +1124,8 @@ export default function SpriteStackCanvas({
     let rafId = 0;
     let onScreen = true;
     let lastTime = performance.now();
+    let lastDrawnAt = 0;
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
     /**
      * Off screen, in a hidden tab, or resting on a still scene: nothing here
@@ -1140,17 +1154,42 @@ export default function SpriteStackCanvas({
       return true;
     };
 
-    const schedule = () => {
-      if (rafId || !canAnimate() || isStatic()) return;
+    // A resting scene (reduced motion, nothing changing) still owes the
+    // canvas one painted frame. forcePaint lets exactly one frame through;
+    // the loop tail stops again right after because isStatic() stays true.
+    // Without it, schedule() refused every frame and the canvas stayed blank
+    // for reduced-motion users (and never reacted to prop changes at rest).
+    let painted = false;
+    let forcePaint = false;
+
+    const schedule = (force = false) => {
+      if (force) forcePaint = true;
+      if (rafId || !canAnimate()) return;
+      if (isStatic() && painted && !forcePaint) return;
       lastTime = performance.now();
       rafId = requestAnimationFrame(renderFrame);
     };
 
-    stateRef.current.wake = schedule;
+    const wakeState = stateRef.current;
+    wakeState.wake = () => schedule(true);
 
     const renderFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
       lastTime = now;
+
+      // Cap coarse-pointer devices at 30fps: the software raster (z/id/
+      // emissive buffers + putImageData) is the jank and battery cost, and
+      // 30fps is smooth enough for a turntable. dt above still integrates
+      // real elapsed time, so motion speed is unchanged.
+      if (coarsePointer && lastDrawnAt !== 0 && now - lastDrawnAt < 33) {
+        if (canAnimate() && !isStatic()) {
+          rafId = requestAnimationFrame(renderFrame);
+        } else {
+          rafId = 0;
+        }
+        return;
+      }
+      lastDrawnAt = now;
 
       const st = stateRef.current;
       const expMode = st.experiment;
@@ -2297,13 +2336,15 @@ export default function SpriteStackCanvas({
       const dy = Math.round((size.height - destH) * 0.5);
       ctx.drawImage(offCanvas, 0, 0, aw, ah, dx, dy, destW, destH);
 
+      painted = true;
+      forcePaint = false;
       rafId = 0;
       if (canAnimate() && !isStatic()) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
-    schedule();
+    schedule(true);
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -2323,7 +2364,7 @@ export default function SpriteStackCanvas({
       cancelAnimationFrame(rafId);
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      stateRef.current.wake = () => {};
+      wakeState.wake = () => {};
     };
   }, [status, size]);
 
@@ -2376,6 +2417,7 @@ export default function SpriteStackCanvas({
         </div>
       )}
       <canvas
+        role="img"
         ref={canvasRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

@@ -2,7 +2,8 @@
 // `CONTRIBUTION_SNAPSHOT` is a build-time copy refreshed with `npm run fetch:contributions`;
 // client calls hit the public API through a 30 min sessionStorage cache and always fall back to the snapshot.
 
-import rawSnapshot from "../data/github-contributions.json";
+// The 30 KB JSON snapshot is loaded lazily via loadSnapshot() so it never
+// ships in the initial Home chunk.
 
 export interface ContributionDay {
   date: string;
@@ -16,7 +17,7 @@ export interface ContributionsData {
   days: ContributionDay[];
 }
 
-export const GITHUB_USERNAME = "kirianL";
+const GITHUB_USERNAME = "kirianL";
 
 const CACHE_KEY = `gh-contributions:${GITHUB_USERNAME}`;
 const CACHE_TTL_MS = 30 * 60 * 1000;
@@ -82,8 +83,26 @@ const sanitizeData = (value: unknown, fallbackUsername: string): ContributionsDa
 };
 
 /** Sanitized build-time snapshot; never throws, even when the JSON file is empty or malformed. */
-export const CONTRIBUTION_SNAPSHOT: ContributionsData =
-  sanitizeData(rawSnapshot, GITHUB_USERNAME) ?? EMPTY_SNAPSHOT;
+export let CONTRIBUTION_SNAPSHOT: ContributionsData = EMPTY_SNAPSHOT;
+
+let snapshotPromise: Promise<ContributionsData> | null = null;
+
+/** Lazily loads and caches the build-time JSON snapshot on first use. */
+export function loadSnapshot(): Promise<ContributionsData> {
+  if (snapshotPromise) return snapshotPromise;
+  snapshotPromise = import("../data/github-contributions.json")
+    .then((mod) => {
+      const raw: unknown = (mod as { default?: unknown }).default ?? mod;
+      CONTRIBUTION_SNAPSHOT = sanitizeData(raw, GITHUB_USERNAME) ?? EMPTY_SNAPSHOT;
+      return CONTRIBUTION_SNAPSHOT;
+    })
+    .catch(() => {
+      snapshotPromise = null;
+      CONTRIBUTION_SNAPSHOT = EMPTY_SNAPSHOT;
+      return CONTRIBUTION_SNAPSHOT;
+    });
+  return snapshotPromise;
+}
 
 const getStorage = (): Storage | null => {
   if (typeof window === "undefined") return null;
@@ -105,7 +124,7 @@ const writeCache = (data: ContributionsData): void => {
 };
 
 /** Fresh cached calendar, or the snapshot when there is no browser sessionStorage (SSR). */
-export function getCachedContributions(): ContributionsData | null {
+function getCachedContributions(): ContributionsData | null {
   const storage = getStorage();
   if (!storage) return CONTRIBUTION_SNAPSHOT;
 
@@ -133,10 +152,12 @@ export function getCachedContributions(): ContributionsData | null {
 
 /** Network calendar with a 4s timeout; resolves to `CONTRIBUTION_SNAPSHOT` on any failure. */
 export async function fetchContributions(): Promise<ContributionsData> {
-  if (typeof window === "undefined") return CONTRIBUTION_SNAPSHOT;
+  if (typeof window === "undefined") return loadSnapshot();
+
+  await loadSnapshot();
 
   const cached = getCachedContributions();
-  if (cached) return cached;
+  if (cached && cached.days.length > 0) return cached;
 
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);

@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Cambio } from "cambio";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { AboutPhotoSource } from "@/data/aboutPhotos";
+import "@/styles/cambio-lightbox.css";
 
 export type AboutPhotoView = Omit<AboutPhotoSource, "alt" | "caption"> & {
   alt: string;
@@ -89,6 +90,8 @@ export default function AboutPolaroid({
           >
             <img
               src={photo.src}
+              srcSet={photo.srcSet}
+              sizes="(max-width: 767px) 45vw, 124px"
               alt={photo.alt}
               width={photo.width}
               height={photo.height}

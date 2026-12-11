@@ -1,5 +1,8 @@
 import { flushSync } from "react-dom";
 import { isRouteLoaded, preloadRoute } from "@/lib/prefetch";
+import { getLenis } from "@/lib/lenis";
+import { normalizeRouteKey } from "@/lib/localePath";
+import { clearPinnedImages, pinDecodedImage } from "@/lib/warmImage";
 
 /**
  * True only on touch-first devices without a fine pointer (phones/tablets).
@@ -21,24 +24,16 @@ export function isTouchPrimary(): boolean {
  * the page body without running a full-screen View Transition snapshot.
  */
 export function isEditorialShellRoute(path: string): boolean {
-  const base = (path.split(/[?#]/, 1)[0] || "/").replace(/\/+$/, "") || "/";
+  const base = normalizeRouteKey(path);
   return (
     base === "/" ||
-    base === "/es" ||
     base === "/projects" ||
-    base === "/es/projects" ||
     base === "/experiments" ||
     base === "/experimentos" ||
-    base === "/es/experiments" ||
-    base === "/es/experimentos" ||
     base === "/experiments/voxel-art" ||
     base === "/experimentos/voxel-art" ||
-    base === "/es/experiments/voxel-art" ||
-    base === "/es/experimentos/voxel-art" ||
     base === "/about" ||
-    base === "/es/about" ||
-    base === "/blog" ||
-    base === "/es/blog"
+    base === "/blog"
   );
 }
 
@@ -144,11 +139,6 @@ const DIR_ATTR = "data-vt-dir";
 /** Fired once the flight is over, so the incoming copy can start revealing. */
 export const VT_END_EVENT = "portfolio:vt-end";
 
-interface LenisLike {
-  scrollTo?: (value: number, options?: object) => void;
-  resize?: () => void;
-}
-
 /**
  * Park the incoming page at its final scroll offset *before* it is captured.
  *
@@ -160,7 +150,7 @@ interface LenisLike {
  * layout agree.
  */
 function parkAt(y: number) {
-  const lenis = (window as unknown as { __lenis?: LenisLike }).__lenis;
+  const lenis = getLenis();
   if (lenis) {
     // Lenis still caches the outgoing page's height. Refreshing it *before*
     // scrolling keeps the engine from clamping the offset on its next frame.
@@ -321,9 +311,18 @@ export function navigateWithTransition(
   let ended = false;
   let capTimer = 0;
 
+  const pinActiveFlyer = () => {
+    const hero = document.querySelector(`[${HERO_ATTR}]`);
+    const img =
+      hero instanceof HTMLImageElement ? hero : hero?.querySelector("img");
+    const src = img?.getAttribute("src") ?? img?.currentSrc;
+    if (src) pinDecodedImage(src);
+  };
+
   const end = () => {
     if (ended) return;
     ended = true;
+    clearPinnedImages();
     pendingSharedHref = null;
     returningFlight = false;
     window.clearTimeout(capTimer);
@@ -338,6 +337,7 @@ export function navigateWithTransition(
   };
 
   try {
+    pinActiveFlyer();
     // Set before the call: the incoming page mounts inside the update callback,
     // and `startViewTransition` may dispatch that callback in a later task.
     document.documentElement.dataset.vt = "flying";
@@ -377,6 +377,7 @@ export function navigateWithTransition(
         parkAt(targetY);
         const card = document.querySelector<HTMLElement>(cardSelector);
         markSharedElement(card?.querySelector(".work-shared-image") ?? null);
+        pinActiveFlyer();
         return;
       }
 
@@ -385,6 +386,7 @@ export function navigateWithTransition(
       // snapshot is the dark plate behind an undecoded image.
       await waitForPaint(hasDir ? 240 : 420);
       if (hasDir) return;
+      pinActiveFlyer();
       // Card -> detail: hand the flight to the hero capture, which is both the
       // sharper frame and the one that matches where the image lands — the card
       // canvas would be blown up into this box for the whole flight and then
@@ -400,6 +402,7 @@ export function navigateWithTransition(
   } catch {
     // A transition is already running (or the commit failed): clean up the
     // flags we set and navigate plainly, so no page is left waiting on a gate.
+    clearPinnedImages();
     pendingSharedHref = null;
     returningFlight = false;
     delete document.documentElement.dataset.vt;

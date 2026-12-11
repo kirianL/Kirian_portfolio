@@ -124,20 +124,34 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        // The a- prefixes matter: Rolldown absorbs shared deps (the React CJS
+        // core and framer-motion) into the alphabetically first dependent
+        // manual chunk. Sorting these ahead of cambio-vendor keeps those
+        // shared deps in initial chunks and leaves cambio-vendor lazy-only.
         manualChunks(id) {
-          if (id.includes("node_modules/react/") || id.includes("node_modules/react-dom/") || id.includes("node_modules/react-router-dom/")) {
-            return "react-vendor";
+          const normalizedId = id.replace(/\\/g, "/");
+          if (normalizedId.includes("node_modules/react/") || normalizedId.includes("node_modules/react-dom/") || normalizedId.includes("node_modules/react-router-dom/")) {
+            return "a-react-vendor";
           }
-          if (id.includes("node_modules/motion/")) {
-            return "motion-vendor";
+          // b- (not a-) matters: only lazy routes import motion, and an
+          // a- first-sorting chunk made Rolldown absorb the entry's preload
+          // helpers into it, re-preloading all 141 KB on Home. Sorting after
+          // a-react-vendor but before cambio-vendor keeps both clean.
+          if (normalizedId.includes("node_modules/motion/") || normalizedId.includes("node_modules/framer-motion/")) {
+            return "b-motion-vendor";
           }
           if (
-            id.includes("node_modules/lenis") ||
-            id.includes("node_modules/cambio") ||
-            id.includes("node_modules/cuelume") ||
-            id.includes("node_modules/kugiri")
+            normalizedId.includes("node_modules/cuelume") ||
+            normalizedId.includes("node_modules/kugiri")
           ) {
             return "ui-vendor";
+          }
+          if (
+            normalizedId.includes("node_modules/cambio") ||
+            normalizedId.includes("node_modules/@base-ui") ||
+            normalizedId.includes("node_modules/@floating-ui")
+          ) {
+            return "cambio-vendor";
           }
         },
       },

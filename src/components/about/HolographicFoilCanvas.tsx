@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { MotionValue } from "motion/react";
+import { compileShader, createProgram } from "@/lib/webgl";
 
 interface HolographicFoilCanvasProps {
   motionX: MotionValue<number>;
@@ -106,22 +107,6 @@ void main() {
 }
 `;
 
-function compileShader(
-  gl: WebGLRenderingContext,
-  type: number,
-  source: string,
-): WebGLShader | null {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-}
-
 function buildEnvMapBytes(w = 256, h = 128): Uint8Array {
   const data = new Uint8Array(w * h * 4);
   const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -164,7 +149,7 @@ export default function HolographicFoilCanvas({
       alpha: true,
       antialias: false,
       premultipliedAlpha: true,
-      powerPreference: "high-performance",
+      powerPreference: "low-power",
     });
     if (!gl) return;
 
@@ -176,18 +161,8 @@ export default function HolographicFoilCanvas({
       return;
     }
 
-    const program = gl.createProgram();
+    const program = createProgram(gl, vs, fs);
     if (!program) {
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      return;
-    }
-
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
       return;
@@ -295,6 +270,7 @@ export default function HolographicFoilCanvas({
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, [motionX, motionY, intensity, active]);
 

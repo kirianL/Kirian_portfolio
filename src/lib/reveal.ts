@@ -59,10 +59,23 @@ let fonts: Promise<unknown> | null = null;
 
 function fontsReady() {
   if (!fonts) {
-    const ready =
-      typeof document !== "undefined" && document.fonts
-        ? document.fonts.ready.catch(() => undefined)
-        : Promise.resolve();
+    let ready: Promise<unknown>;
+    if (typeof document !== "undefined" && document.fonts?.load) {
+      // Wait only for the faces the hero paints with. `document.fonts.ready`
+      // settles when every requested family lands (below-fold Caveat and
+      // mono weights included), needlessly gating first paint on downloads
+      // the first viewport never shows. The 260 ms cap below still bounds
+      // the worst case, and line reveals rebuild on `loadingdone` anyway.
+      ready = Promise.allSettled([
+        document.fonts.load('400 32px "Instrument Serif"'),
+        document.fonts.load('400 16px "Inter"'),
+        document.fonts.load('400 16px "IBM Plex Mono"'),
+      ]).then(() => undefined);
+    } else if (typeof document !== "undefined" && document.fonts) {
+      ready = document.fonts.ready.catch(() => undefined);
+    } else {
+      ready = Promise.resolve();
+    }
     fonts = Promise.race([
       ready,
       new Promise((resolve) => window.setTimeout(resolve, FONT_WAIT)),
@@ -262,7 +275,9 @@ export function useRiseIn<T extends HTMLElement = HTMLDivElement>(
 ) {
   const ref = useRef<T | null>(null);
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -307,7 +322,9 @@ export function useLineReveal<T extends HTMLElement = HTMLDivElement>(
 ) {
   const ref = useRef<T | null>(null);
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -339,7 +356,7 @@ export function useLineReveal<T extends HTMLElement = HTMLDivElement>(
     let animations: Animation[] = [];
     let played = false;
     let width = 0;
-    let frame = 0;
+    const frame = 0;
     let observer: IntersectionObserver | null = null;
     let resizer: ResizeObserver | null = null;
 

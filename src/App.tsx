@@ -1,5 +1,4 @@
-import * as React from "react";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Navigate,
   Route,
@@ -7,14 +6,15 @@ import {
   useLocation,
   useNavigationType,
 } from "react-router-dom";
-import Lenis from "lenis";
+import type Lenis from "lenis";
 import { bind } from "cuelume";
 import { initSound, installSoundUnlock } from "@/lib/sound";
 import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
 import { markSessionNavigated } from "@/lib/reveal";
 import { isEditorialShellRoute } from "@/lib/viewTransition";
+import { setLenis } from "@/lib/lenis";
+import { isSpanishPath } from "@/lib/localePath";
 import { capturePageview, initPostHogDeferred } from "@/lib/posthog";
-import { prefetchVisitorRank } from "@/hooks/useVisitorRank";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
 import EditorialHeroHeader from "@/components/hero/EditorialHeroHeader";
 import SiteFooter from "@/components/site/SiteFooter";
@@ -64,77 +64,85 @@ export default function App() {
   const location = useLocation();
   const { pathname, key: locationKey } = location;
   const navigationType = useNavigationType();
-  const isEs = pathname === "/es" || pathname.startsWith("/es/");
+  const isEs = isSpanishPath(pathname);
   const lenisRef = useRef<Lenis | null>(null);
   // Remember where the user was on each history entry, so going back from a
   // project detail returns to the exact scroll position instead of the hero.
   const scrollByKeyRef = useRef<Record<string, number>>({});
   const currentKeyRef = useRef(locationKey);
-  currentKeyRef.current = locationKey;
+  useLayoutEffect(() => {
+    currentKeyRef.current = locationKey;
+  }, [locationKey]);
   const restoringRef = useRef(false);
+  const prevPathRef = useRef(pathname);
   const showHeroShell = isEditorialShellRoute(pathname);
-  const routeAnimRef = useRef<{
+  const [routeAnim, setRouteAnim] = useState<{
     path: string;
     mode: "none" | "editorial" | "fallback";
-  }>({
-    path: pathname,
-    mode: "none",
-  });
-  if (routeAnimRef.current.path !== pathname) {
-    markSessionNavigated();
+  }>({ path: pathname, mode: "none" });
+  // Mark session navigation only after the new route commits: calling this
+  // during render would also fire for discarded concurrent renders.
+  useLayoutEffect(() => {
+    if (prevPathRef.current !== pathname) {
+      prevPathRef.current = pathname;
+      markSessionNavigated();
+    }
+  }, [pathname]);
+  // Polite route announcements for screen-reader users: the title is read a
+  // frame after commit so useDocumentMeta has already updated document.title.
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const hasAnnouncedRef = useRef(false);
+  useEffect(() => {
+    if (!hasAnnouncedRef.current) {
+      hasAnnouncedRef.current = true;
+      return;
+    }
+    let timerId = 0;
+    const rafId = window.requestAnimationFrame(() => {
+      timerId = window.setTimeout(() => {
+        setRouteAnnouncement(document.title);
+      }, 50);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, [pathname]);
+  if (routeAnim.path !== pathname) {
     const isFlying =
       typeof document !== "undefined" &&
       document.documentElement.dataset.vt === "flying";
     const mode = isFlying
       ? "none"
-      : isEditorialShellRoute(routeAnimRef.current.path) && showHeroShell
+      : isEditorialShellRoute(routeAnim.path) && showHeroShell
         ? "editorial"
         : "fallback";
-    routeAnimRef.current = {
-      path: pathname,
-      mode,
-    };
+    setRouteAnim({ path: pathname, mode });
   }
 
   useEffect(() => {
+    try {
+      bind(document);
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.warn("[App] failed to bind sound cues", err);
+      }
+    }
     const removeSoundInit = initSound();
     // Wake the shared AudioContext on the first real gesture so the first
     // hover/press is never silent (cuelume drops sounds before activation).
     const removeUnlock = installSoundUnlock();
     const removePostHog = initPostHogDeferred();
-    // Warm the footer visitor-rank cache during idle time so the numbers are
-    // already there when the visitor scrolls to the bottom.
-    let idleId: number | undefined;
-    let timerId: number | undefined;
-    const idleWindow = window as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      idleId = idleWindow.requestIdleCallback(() => prefetchVisitorRank(), {
-        timeout: 4000,
-      });
-    } else {
-      timerId = window.setTimeout(() => prefetchVisitorRank(), 3000);
-    }
+    // No visitor-rank prefetch here: idle callbacks can land inside the load
+    // window, and `ensurePostHog` (invoked by the rank hook) would drag the
+    // 98 KB gzip PostHog chunk in with it. The footer already gates its rank
+    // fetch on its own near-viewport state.
     return () => {
       removeSoundInit();
       removeUnlock();
       removePostHog();
-      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
-      if (timerId !== undefined) window.clearTimeout(timerId);
     };
   }, []);
-
-  // Re-bind cuelume declarative sound attributes on route changes
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      try {
-        bind(document);
-      } catch {}
-    });
-    return () => cancelAnimationFrame(id);
-  }, [pathname]);
 
   // Lenis smooth scroll engine
   useEffect(() => {
@@ -151,36 +159,143 @@ export default function App() {
       "ontouchstart" in window;
     if (reducedMotion || isTouch) return;
 
-    const lenis = new Lenis({
-      duration: 1.0,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      syncTouch: false,
-    });
-
-    lenisRef.current = lenis;
-    (window as any).__lenis = lenis;
-
+    // Lenis only ever runs on fine-pointer, motion-safe desktops (guard
+    // above), so it loads as its own async chunk instead of forcing every
+    // phone to download and parse it. Native scrolling serves until `lenis`
+    // arrives; every consumer already falls back to it while lenisRef is null.
+    let lenis: Lenis | null = null;
     let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
+    let idleFrames = 0;
+    let disposed = false;
+
+    const stopLenisLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
-    rafId = requestAnimationFrame(raf);
+
+    const tick = (time: number) => {
+      rafId = 0;
+      if (disposed || document.hidden || !lenis) return;
+      lenis.raf(time);
+      if (!lenis.isScrolling && Math.abs(lenis.velocity) < 0.001) {
+        idleFrames++;
+        if (idleFrames > 10) {
+          idleFrames = 0;
+          return;
+        }
+      } else {
+        idleFrames = 0;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const wakeLenis = () => {
+      if (disposed || document.hidden || !lenis) return;
+      idleFrames = 0;
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLenisLoop();
+      } else {
+        wakeLenis();
+      }
+    };
+
+    void import("lenis")
+      .then(({ default: LenisClass }) => {
+        if (disposed) return;
+        const instance = new LenisClass({
+          duration: 1.0,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          orientation: "vertical",
+          gestureOrientation: "vertical",
+          smoothWheel: true,
+          syncTouch: false,
+        });
+        lenis = instance;
+        lenisRef.current = instance;
+        setLenis(instance);
+
+        const realScrollTo = instance.scrollTo.bind(instance);
+        instance.scrollTo = ((
+          ...args: unknown[]
+        ) => {
+          wakeLenis();
+          return (realScrollTo as (...a: unknown[]) => unknown)(...args);
+        }) as typeof instance.scrollTo;
+
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        window.addEventListener("wheel", wakeLenis, { passive: true });
+        window.addEventListener("keydown", wakeLenis);
+        window.addEventListener("pointerdown", wakeLenis, { passive: true });
+        window.addEventListener("touchstart", wakeLenis, { passive: true });
+        window.addEventListener("resize", wakeLenis, { passive: true });
+        window.addEventListener("scroll", wakeLenis, { passive: true });
+
+        wakeLenis();
+      })
+      .catch(() => {
+        // Lenis chunk failed to load — native scrolling stays in charge.
+      });
 
     return () => {
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
+      disposed = true;
+      stopLenisLoop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("wheel", wakeLenis);
+      window.removeEventListener("keydown", wakeLenis);
+      window.removeEventListener("pointerdown", wakeLenis);
+      window.removeEventListener("touchstart", wakeLenis);
+      window.removeEventListener("resize", wakeLenis);
+      window.removeEventListener("scroll", wakeLenis);
+      lenis?.destroy();
       lenisRef.current = null;
-      (window as any).__lenis = null;
+      setLenis(null);
     };
   }, []);
 
   // Track the scroll position of the entry we're currently on.
   useEffect(() => {
     let rafId = 0;
+    let rememberTimer = 0;
+    let lastRememberAt = 0;
+
+    const flushRemember = () => {
+      if (rememberTimer) {
+        window.clearTimeout(rememberTimer);
+        rememberTimer = 0;
+      }
+      lastRememberAt = performance.now();
+      rememberScrollNow();
+    };
+
+    const scheduleRemember = () => {
+      const now = performance.now();
+      const elapsed = now - lastRememberAt;
+      if (elapsed >= 200) {
+        lastRememberAt = now;
+        rememberScrollNow();
+        return;
+      }
+      if (rememberTimer) return;
+      rememberTimer = window.setTimeout(() => {
+        rememberTimer = 0;
+        lastRememberAt = performance.now();
+        rememberScrollNow();
+      }, 200 - elapsed);
+    };
+
+    const onPageHide = () => {
+      if (!restoringRef.current) {
+        scrollByKeyRef.current[currentKeyRef.current] = Math.round(window.scrollY);
+      }
+      flushRemember();
+    };
+
     const rememberScroll = () => {
       if (rafId || restoringRef.current) return;
       rafId = requestAnimationFrame(() => {
@@ -188,13 +303,16 @@ export default function App() {
         if (restoringRef.current) return;
         const y = Math.round(window.scrollY);
         scrollByKeyRef.current[currentKeyRef.current] = y;
-        rememberScrollNow();
+        scheduleRemember();
       });
     };
     window.addEventListener("scroll", rememberScroll, { passive: true });
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       window.removeEventListener("scroll", rememberScroll);
+      window.removeEventListener("pagehide", onPageHide);
       if (rafId) cancelAnimationFrame(rafId);
+      if (rememberTimer) flushRemember();
     };
   }, []);
 
@@ -261,12 +379,15 @@ export default function App() {
     let frames = 0;
     let stable = 0;
     let cancelled = false;
+    let onLoad: (() => void) | null = null;
     const cancelRestore = () => {
       cancelled = true;
       restoringRef.current = false;
     };
 
-    if (shouldRestore && !flightOwnsScroll) {
+    // A restore to the very top (first load, targetY 0) has nothing to
+    // settle: skip the per-frame loop and its forced layouts entirely.
+    if (shouldRestore && !flightOwnsScroll && targetY > 0) {
       window.addEventListener("wheel", cancelRestore, { passive: true });
       window.addEventListener("touchstart", cancelRestore, { passive: true });
       window.addEventListener("keydown", cancelRestore);
@@ -286,13 +407,15 @@ export default function App() {
           }
         } else {
           stable = 0;
-          apply(targetY);
+          // Refresh Lenis dimensions only occasionally while settling; a
+          // resize every frame forces a full layout in the critical window.
+          apply(targetY, frames % 10 === 0);
         }
         rafId = requestAnimationFrame(settle);
       };
       rafId = requestAnimationFrame(settle);
 
-      const onLoad = () => {
+      onLoad = () => {
         if (!cancelled) apply(targetY);
       };
       if (document.readyState !== "complete") {
@@ -309,6 +432,7 @@ export default function App() {
       window.removeEventListener("touchstart", cancelRestore);
       window.removeEventListener("keydown", cancelRestore);
       window.removeEventListener("pointerdown", cancelRestore);
+      if (onLoad) window.removeEventListener("load", onLoad);
     };
   }, [pathname, locationKey, navigationType]);
 
@@ -333,6 +457,10 @@ export default function App() {
         {isEs ? "Saltar al contenido principal" : "Skip to main content"}
       </a>
 
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {routeAnnouncement}
+      </div>
+
       <div className={`hero-shell relative min-h-[100svh] ${showHeroShell ? "bg-[#0a0a0a]" : ""}`}>
         {showHeroShell && <RedDitherBanner />}
         {showHeroShell && (
@@ -343,9 +471,9 @@ export default function App() {
             <div
               key={pathname}
               className={
-                routeAnimRef.current.mode === "editorial"
+                routeAnim.mode === "editorial"
                   ? "editorial-content-enter"
-                  : routeAnimRef.current.mode === "fallback"
+                  : routeAnim.mode === "fallback"
                     ? "route-fallback-enter"
                     : undefined
               }

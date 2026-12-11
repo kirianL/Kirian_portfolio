@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import GridRevealImage from "@/components/ui/GridRevealImage";
 import MetaBadges from "@/components/work/MetaBadges";
-import { WORK_ITEMS, type SelectedWorkItem } from "@/components/home/SelectedWorkCarousel";
-import { dictionaries } from "@/data/data";
+import ArrowUpRightIcon from "@/components/ui/ArrowUpRightIcon";
+import { WORK_ITEMS, type SelectedWorkItem } from "@/data/workItems";
+import { ARCHIVE_PROJECTS } from "@/data/archiveProjects";
 import { workImageColor } from "@/data/workColors";
-import { getWorkSections } from "@/data/workSections";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { useTrajectoryPrefetch } from "@/lib/prefetch";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
@@ -60,13 +60,10 @@ function ProjectWorkCard({ item, isEs, index, onOpen }: ProjectWorkCardProps) {
   } = useTrajectoryPrefetch<HTMLAnchorElement>(
     () => {
       warmImage(coverSrc, "high");
-      const firstSection = getWorkSections(item.id)[1];
-      if (firstSection) {
-        warmImage(
-          isEs ? firstSection.imageEs : firstSection.imageEn,
-          "low",
-        );
-      }
+      warmImage(
+        isEs ? item.firstSectionImageEs : item.firstSectionImageEn,
+        "low",
+      );
     },
     { enabled: true },
   );
@@ -112,17 +109,7 @@ function ProjectWorkCard({ item, isEs, index, onOpen }: ProjectWorkCardProps) {
             <span className="font-hero-sans text-[12px] font-medium tracking-[-0.01em]">
               {isEs ? "Ver caso" : "View case"}
             </span>
-            <svg
-              className="h-3.5 w-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M7 17L17 7M7 7h10v10" />
-            </svg>
+            <ArrowUpRightIcon className="h-3.5 w-3.5" strokeWidth="2" />
           </span>
         </div>
       </div>
@@ -151,11 +138,10 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
   const isEs = lang === "es";
   const navigate = useNavigate();
   const location = useLocation();
-  const data = dictionaries[isEs ? "ES" : "EN"];
+  const archiveList = ARCHIVE_PROJECTS[isEs ? "ES" : "EN"];
 
   const [filter, setFilter] = useState<ArchiveFilter>("All");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const skipReveal = useMemo(() => false, []);
 
   const titleRef = useLineReveal<HTMLHeadingElement>({
     unit: "words",
@@ -164,14 +150,12 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
     delay: 40,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const subtitleRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 200,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
@@ -212,8 +196,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
   };
 
   const archiveProjects = useMemo(() => {
-    const list = data.projects.list || [];
-    return list.map((p) => {
+    return archiveList.map((p) => {
       const isPersonal = p.company.toLowerCase().includes("personal");
       let github = "";
       if (p.slug === "puerto-limon") {
@@ -234,7 +217,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
         github,
       };
     });
-  }, [data.projects.list]);
+  }, [archiveList]);
 
   const visibleArchive = useMemo(
     () =>
@@ -283,7 +266,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
             <h1 ref={titleRef} className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]">
               {isEs ? "Proyectos" : "Projects"}
             </h1>
-            <p ref={subtitleRef} className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f566]">
+            <p ref={subtitleRef} className="mt-1.5 font-hero-sans text-[13.5px] text-[#f5f5f58f]">
               {isEs
                 ? "Trabajo seleccionado, productos digitales y sitios web."
                 : "Selected work, digital products, and websites."}
@@ -305,7 +288,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
             >
               {isEs ? "Trabajo seleccionado" : "Selected work"}
             </h2>
-            <span className="font-mono text-[11px] tabular-nums text-[#f5f5f547]">
+            <span className="font-mono text-[11px] tabular-nums text-[#f5f5f58f]">
               {String(WORK_ITEMS.length).padStart(2, "0")}
             </span>
           </div>
@@ -363,7 +346,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
                     className={`font-mono text-[11.5px] relative py-1 px-0.5 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 active:scale-[0.96] transition-[color,transform] duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad] rounded-[3px] ${
                       active
                         ? "text-[#d1c5ad]"
-                        : "text-[#f5f5f547] hover:text-[#f5f5f59e]"
+                        : "text-[#f5f5f58f] hover:text-[#f5f5f59e]"
                     }`}
                   >
                     {tab.label}
@@ -386,7 +369,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
                     <h3 className="font-hero-sans text-[14.5px] font-medium text-[#f5f5f5] leading-snug truncate">
                       {project.name}
                     </h3>
-                    <span className="font-mono text-[11px] tabular-nums text-[#f5f5f547] shrink-0">
+                    <span className="font-mono text-[11px] tabular-nums text-[#f5f5f58f] shrink-0">
                       {project.year}
                     </span>
                   </div>
@@ -405,19 +388,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
                         className="inline-flex items-center gap-1 font-mono text-[11px] text-[#f5f5f57a] hover:text-[#d1c5ad] transition-colors duration-150 relative py-1 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad] rounded-[3px]"
                       >
                         <span>{isEs ? "Sitio web" : "Website"}</span>
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="w-[11px] h-[11px]"
-                          aria-hidden="true"
-                        >
-                          <path d="M7 7h10v10" />
-                          <path d="M7 17 17 7" />
-                        </svg>
+                        <ArrowUpRightIcon className="w-[11px] h-[11px]" strokeWidth="2.2" />
                       </a>
                     )}
 
@@ -434,19 +405,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
                         className="inline-flex items-center gap-1 font-mono text-[11px] text-[#f5f5f57a] hover:text-[#d1c5ad] transition-colors duration-150 relative py-1 after:content-[''] after:absolute after:-inset-x-1.5 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad] rounded-[3px]"
                       >
                         <span>GitHub</span>
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="w-[11px] h-[11px]"
-                          aria-hidden="true"
-                        >
-                          <path d="M7 7h10v10" />
-                          <path d="M7 17 17 7" />
-                        </svg>
+                        <ArrowUpRightIcon className="w-[11px] h-[11px]" strokeWidth="2.2" />
                       </a>
                     )}
                   </div>
@@ -457,7 +416,7 @@ export default function ProjectsPage({ lang }: ProjectsPageProps) {
                 </p>
 
                 {project.stack.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#f5f5f547]">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#f5f5f58f]">
                     {project.stack.slice(0, 4).map((tech) => (
                       <span key={tech}>{tech}</span>
                     ))}

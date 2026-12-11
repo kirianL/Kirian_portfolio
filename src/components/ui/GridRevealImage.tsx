@@ -517,7 +517,6 @@ export default function GridRevealImage({
   }, [src, minDpr]);
 
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
     const init = () => {
       const canvas = canvasRef.current;
       const frame = frameRef.current;
@@ -529,6 +528,10 @@ export default function GridRevealImage({
       const reduce = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
+      // Coarse pointers paint the mosaic at 20fps; the slow ease loses nothing.
+      const paintIntervalMs = window.matchMedia("(pointer: coarse)").matches
+        ? 50
+        : 33;
 
       // The mosaic is a fallback, never a required first frame. The scene opens
       // as a single cell in the photo's dominant colour (so the box never reads
@@ -579,6 +582,7 @@ export default function GridRevealImage({
 
       let tree: { root: Cell; branches: Cell[] } | null = null;
       let skeletonTimer: number | undefined;
+      let stallTimer: number | undefined;
       let loadedAt = -1;
       let cancelled = false;
       let frameId = 0;
@@ -645,9 +649,9 @@ export default function GridRevealImage({
         eased += (target - eased) * (1 - Math.exp(-dt * 5.5));
         const wanted = Math.min(eased, ready ? 1 : WAIT_CAP);
         split += (wanted - split) * (1 - Math.exp(-dt * 4));
-        // Paint at ~30fps: the mosaic is a slow ease, so 60fps canvas work
-        // buys nothing but main-thread time on weaker devices.
-        if (now - lastPaint < 33) {
+        // Paint at ~30fps (20fps on coarse pointers): the mosaic is a slow
+        // ease, so 60fps canvas work buys nothing but main-thread time.
+        if (now - lastPaint < paintIntervalMs) {
           if (ready && !instant && eased > 0.995 && now - loadedAt > COLOR_MS && split > 0.9995) {
             render(1, now);
             revealedSources.add(src);
@@ -681,8 +685,33 @@ export default function GridRevealImage({
 
       // Start the mosaic immediately if not cached / ready, so the card
       // animates its grid skeleton right away instead of showing an empty black box.
+      const clearStallGuard = () => {
+        if (stallTimer !== undefined) {
+          window.clearTimeout(stallTimer);
+          stallTimer = undefined;
+        }
+      };
+
+      const armStallGuard = () => {
+        clearStallGuard();
+        stallTimer = window.setTimeout(() => {
+          stallTimer = undefined;
+          if (cancelled || stopped || scene.image) return;
+          if (!visible) {
+            armStallGuard();
+            return;
+          }
+          stopped = true;
+          running = false;
+          cancelAnimationFrame(frameId);
+        }, 15000);
+      };
+
       const startSkeleton = () => {
-        skeletonTimer = undefined;
+        if (skeletonTimer !== undefined) {
+          window.clearTimeout(skeletonTimer);
+          skeletonTimer = undefined;
+        }
         if (stopped || cancelled || reduce) return;
         if (!prime && document.documentElement.dataset.vt === "flying") {
           window.addEventListener(VT_END_EVENT, startSkeleton, { once: true });
@@ -703,11 +732,12 @@ export default function GridRevealImage({
         }
         render(0, performance.now());
         if (visible) start();
+        armStallGuard();
       };
 
-      if (!reduce && !cached?.naturalWidth) {
-        startSkeleton();
-      }
+      // The mosaic tree is built inside beginLoad (the 800px proximity gate
+      // below), not here: building 90-180 cells for every card on mount paid
+      // split/measure work for cards far below the fold that may never show.
 
       const load = (url: string, withCors: boolean) => {
         const el = new Image();
@@ -729,14 +759,23 @@ export default function GridRevealImage({
           if (handled || cancelled) return;
           if (!el.naturalWidth || !el.naturalHeight) return;
           handled = true;
+          clearStallGuard();
           el.onload = null;
           scene.image = el;
           decodedImages.set(url, el);
 
           // A cache hit or already revealed source: paint the crisp frame and stop.
+          // The late-start window counts too: if the mosaic has not been built
+          // yet (timer still pending), the photo simply arrives.
+          const skeletonPending = skeletonTimer !== undefined;
+          if (skeletonPending) {
+            window.clearTimeout(skeletonTimer);
+            skeletonTimer = undefined;
+          }
           instant =
             revealedSources.has(src) ||
-            (!tree && performance.now() - startedAt < INSTANT_MS);
+            (!tree &&
+              (performance.now() - startedAt < INSTANT_MS || skeletonPending));
 
           if (instant) {
             revealedSources.add(src);
@@ -769,6 +808,10 @@ export default function GridRevealImage({
             );
           }
           loadedAt = performance.now();
+          if (stopped && !instant) {
+            stopped = false;
+            start();
+          }
           if (reduce) repaint();
         };
         el.onload = handleLoad;
@@ -796,6 +839,10 @@ export default function GridRevealImage({
       const beginLoad = () => {
         if (loadStarted || cancelled) return;
         loadStarted = true;
+        // Wire the documented late start: build the mosaic only if the file
+        // is still missing after 200 ms. Faster loads paint straight through
+        // (see handleLoad) and never pay the tree build + sample cost.
+        if (!reduce) skeletonTimer = window.setTimeout(startSkeleton, 200);
         if (src) load(src, true);
       };
       if (src) {
@@ -840,6 +887,7 @@ export default function GridRevealImage({
 
       return () => {
         cancelled = true;
+        clearStallGuard();
         loadGate?.disconnect();
         if (skeletonTimer !== undefined) window.clearTimeout(skeletonTimer);
         window.removeEventListener(VT_END_EVENT, startSkeleton);
@@ -849,7 +897,7 @@ export default function GridRevealImage({
       };
     };
 
-    cleanup = init();
+    const cleanup = init();
     return () => {
       cleanup?.();
     };

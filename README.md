@@ -11,7 +11,7 @@ Portafolio personal de Kirian Luna (Software Engineer, Limón, Costa Rica). SPA 
 | `/experiments` y `/es/experimentos` | Labs: escenas interactivas de sprite stacking |
 | `/about` y `/es/about` | Sobre mí, ID card holográfica y galería de fotos |
 
-Cualquier otra URL cae en `NotFoundPage`.
+`/work` sin slug redirige a home (`/` o `/es`). Cualquier otra URL cae en `NotFoundPage`.
 
 ## Stack
 
@@ -43,7 +43,7 @@ npm run work:colors           # regenera src/data/workColors.ts
 ## Estructura
 
 ```text
-api/                     # funciones serverless (stats, github)
+api/                     # funciones serverless (visitor-rank)
 public/                  # assets estáticos, CVs, llms.txt, agent instructions
 src/
   App.tsx                # router + shell editorial persistente
@@ -62,9 +62,9 @@ src/
 
 ## Contenido y datos
 
-- Copia y traducciones: `src/data/data.ts`.
-- Proyectos del carrusel: `src/components/home/SelectedWorkCarousel.tsx`.
-- Casos de estudio: `src/data/data-*.ts` y `src/data/workSections.ts`.
+- Copia y traducciones: `src/data/contact.ts`, `src/data/experience.ts` y `src/data/archiveProjects.ts`.
+- Proyectos del carrusel: `src/data/workItems.ts`.
+- Casos de estudio: `src/data/experience.ts`, `src/data/archiveProjects.ts`, `src/data/workItems.ts` y `src/data/workSections.ts`.
 - Fotos de About: `src/data/aboutPhotos.ts` + `public/images/about/`.
 - Labs: `public/experiments/<slug>/` (slices, materiales, normales y `rig.json`).
 

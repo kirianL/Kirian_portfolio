@@ -2,7 +2,7 @@ import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import HeroNavLinks from "@/components/hero/HeroNavLinks";
 import SoundToggle from "@/components/ui/SoundToggle";
-import { dictionaries } from "@/data/data";
+import { CONTACT } from "@/data/contact";
 import { playPencilStroke, stopPencilStroke } from "@/lib/sound";
 
 export interface EditorialHeroHeaderProps {
@@ -32,7 +32,7 @@ export default function EditorialHeroHeader({
   const twitterActiveRef = useRef(false);
   const leaveTimerRef = useRef<number | null>(null);
 
-  const twitterUrl = dictionaries[lang].contact.twitter;
+  const twitterUrl = CONTACT.twitter;
   const twitterNote =
     lang === "ES"
       ? "Sí, le sigo diciendo\nTwitter aún."
@@ -144,7 +144,7 @@ export default function EditorialHeroHeader({
               </span>
             </a>
             <div className="hero-header-sound">
-              <SoundToggle lang={lang} variant="hero" />
+              <SoundToggle lang={lang} />
             </div>
           </div>
         </div>

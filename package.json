@@ -10,15 +10,14 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "fetch:contributions": "node scripts/fetch-github-contributions.mjs",
+    "flags:generate": "node scripts/generate-flag-assets.mjs",
     "work:colors": "node scripts/generate-work-colors.mjs"
   },
   "dependencies": {
-    "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/colors": "^3.0.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.0",
     "cambio": "^1.1.5",
-    "country-flag-icons": "^1.6.20",
     "cuelume": "^0.2.2",
     "kugiri": "^0.5.3",
     "lenis": "^1.3.26",
@@ -27,7 +26,6 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.5.0",
-    "simple-icons": "^16.39.0",
     "slot-text": "^0.3.4"
   },
   "devDependencies": {

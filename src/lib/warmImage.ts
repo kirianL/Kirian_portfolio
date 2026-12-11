@@ -8,7 +8,52 @@
  * the critical path.
  */
 const warmed = new Set<string>();
-export const decodedImages = new Map<string, HTMLImageElement>();
+
+const DECODED_CACHE_LIMIT = 12;
+const pinnedImages = new Set<string>();
+
+export function pinDecodedImage(src: string): void {
+  if (src) pinnedImages.add(src);
+}
+
+export function clearPinnedImages(): void {
+  pinnedImages.clear();
+}
+
+function evictDecodedImages(cache: Map<string, HTMLImageElement>): void {
+  while (cache.size > DECODED_CACHE_LIMIT) {
+    let victim: string | null = null;
+    for (const key of cache.keys()) {
+      if (!pinnedImages.has(key)) {
+        victim = key;
+        break;
+      }
+    }
+    if (victim === null) break;
+    cache.delete(victim);
+  }
+}
+
+class DecodedImageMap extends Map<string, HTMLImageElement> {
+  override get(key: string): HTMLImageElement | undefined {
+    const value = super.get(key);
+    if (value !== undefined) {
+      super.delete(key);
+      super.set(key, value);
+    }
+    return value;
+  }
+
+  override set(key: string, value: HTMLImageElement): this {
+    if (super.has(key)) super.delete(key);
+    super.set(key, value);
+    evictDecodedImages(this);
+    return this;
+  }
+}
+
+export const decodedImages: Map<string, HTMLImageElement> =
+  new DecodedImageMap();
 
 export function warmImage(
   src: string | undefined,

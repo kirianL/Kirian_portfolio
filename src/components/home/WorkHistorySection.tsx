@@ -1,6 +1,5 @@
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { dictionaries } from "@/data/data";
+import { EXPERIENCE_LIST } from "@/data/experience";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
 import umpLogo from "@/assets/Logos/UMP.svg";
@@ -63,8 +62,7 @@ function ExpandToggleGlyph({ open }: { open: boolean }) {
 
 export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
   const isEs = lang === "es";
-  const reducedMotion = useReducedMotion() ?? false;
-  const data = dictionaries[isEs ? "ES" : "EN"];
+  const experienceList = EXPERIENCE_LIST[isEs ? "ES" : "EN"];
 
   const workLabel = isEs ? "Experiencia" : "Experience";
 
@@ -85,7 +83,7 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
   // Sorin Labs starts open on first entry so its improvements + tools are
   // visible immediately, matching the intended editorial layout.
   const [expandedIndex, setExpandedIndex] = React.useState<number | null>(() => {
-    const sorinIndex = data.experienceList.findIndex(
+    const sorinIndex = experienceList.findIndex(
       (e) => e.company === "Sorin Labs",
     );
     return sorinIndex >= 0 ? sorinIndex : null;
@@ -103,7 +101,7 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
           ref={rowsRef}
           className="divide-y divide-white/[0.08]"
         >
-          {data.experienceList.map((exp, i) => {
+          {experienceList.map((exp, i) => {
             const isOpen = expandedIndex === i;
             const panelId = `work-history-panel-${i}`;
             return (
@@ -118,7 +116,7 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
                       {exp.company}
                     </span>
                   </div>
-                  <span className="font-hero-sans text-[12px] text-[#f5f5f566] shrink-0">
+                  <span className="font-hero-sans text-[12px] text-[#f5f5f58f] shrink-0">
                     Costa Rica
                   </span>
                 </div>
@@ -146,60 +144,39 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
                         <span className="font-hero-sans text-[13.5px] font-medium text-[#f5f5f5e0] group-hover:text-white transition-colors duration-150 truncate">
                           {exp.role}
                         </span>
-                        <span className="mt-0.5 font-mono text-[11.5px] tabular-nums text-[#f5f5f566]">
+                        <span className="mt-0.5 font-mono text-[11.5px] tabular-nums text-[#f5f5f58f]">
                           {exp.period}
                         </span>
                       </span>
                       <ExpandToggleGlyph open={isOpen} />
                     </button>
 
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div
-                          id={panelId}
-                          role="region"
-                          initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                          transition={
-                            reducedMotion
-                              ? { duration: 0 }
-                              : {
-                                  height: { duration: 0.34, ease: [0.22, 1, 0.36, 1] },
-                                  opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
-                                }
-                          }
-                          style={{ overflow: "hidden" }}
-                        >
-                          <motion.ul
-                            initial={reducedMotion ? false : { y: -6 }}
-                            animate={{ y: 0 }}
-                            exit={reducedMotion ? undefined : { y: -4 }}
-                            transition={
-                              reducedMotion
-                                ? { duration: 0 }
-                                : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+                    <div
+                      id={panelId}
+                      role="region"
+                      aria-hidden={!isOpen}
+                      inert={!isOpen}
+                      className={`work-history-expand${isOpen ? " is-open" : ""}`}
+                    >
+                      <div className="work-history-expand-inner">
+                        <ul className="work-history-expand-list-inner list-disc pl-4 space-y-2 pt-3 pb-1 font-hero-sans text-[13px] leading-[1.6] text-[#f5f5f59e] marker:text-[#f5f5f540]">
+                          {exp.shortImprovements.map((imp, j) => {
+                            const colonIdx = imp.indexOf(": ");
+                            if (colonIdx > 0) {
+                              const lead = imp.slice(0, colonIdx + 1);
+                              const rest = imp.slice(colonIdx + 2);
+                              return (
+                                <li key={j}>
+                                  <strong className="font-medium text-[#f5f5f5]">{lead}</strong>{" "}
+                                  {rest}
+                                </li>
+                              );
                             }
-                            className="list-disc pl-4 space-y-2 pt-3 pb-1 font-hero-sans text-[13px] leading-[1.6] text-[#f5f5f59e] marker:text-[#f5f5f540]"
-                          >
-                            {exp.shortImprovements.map((imp, j) => {
-                              const colonIdx = imp.indexOf(": ");
-                              if (colonIdx > 0) {
-                                const lead = imp.slice(0, colonIdx + 1);
-                                const rest = imp.slice(colonIdx + 2);
-                                return (
-                                  <li key={j}>
-                                    <strong className="font-medium text-[#f5f5f5]">{lead}</strong>{" "}
-                                    {rest}
-                                  </li>
-                                );
-                              }
-                              return <li key={j}>{imp}</li>;
-                            })}
-                          </motion.ul>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                            return <li key={j}>{imp}</li>;
+                          })}
+                        </ul>
+                      </div>
+                    </div>
 
                     <div className="mt-3 flex flex-wrap gap-2">
                       {exp.stack.map((tool, j) => (

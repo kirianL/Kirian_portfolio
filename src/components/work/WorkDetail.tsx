@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react";
 import { Cambio } from "cambio";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { WORK_ITEMS } from "@/components/home/SelectedWorkCarousel";
+import { WORK_ITEMS } from "@/data/workItems";
+import { getLenis } from "@/lib/lenis";
 import MetaBadges from "@/components/work/MetaBadges";
 import GridRevealImage from "@/components/ui/GridRevealImage";
 import { workImageColor } from "@/data/workColors";
@@ -13,24 +14,12 @@ import { isTouchPrimary, navigateWithTransition } from "@/lib/viewTransition";
 import { warmImage } from "@/lib/warmImage";
 import { readWorkNavState, workOpenedFromWork } from "@/lib/workNav";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
+import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import "@/styles/cambio-lightbox.css";
+import "@/styles/work-detail.css";
 
 interface WorkDetailProps {
   lang: "en" | "es";
-}
-
-/** The Lenis instance App mounts on window; only the pieces we call. */
-type LenisLike = {
-  scrollTo: (
-    target: number | HTMLElement,
-    options?: { offset?: number; duration?: number; immediate?: boolean },
-  ) => void;
-  stop?: () => void;
-  start?: () => void;
-};
-
-function getLenis(): LenisLike | undefined {
-  return (window as unknown as { __lenis?: LenisLike }).__lenis;
 }
 
 function sectionDomId(id: string) {
@@ -130,6 +119,29 @@ function WorkDetailView({ lang }: WorkDetailProps) {
   const item = WORK_ITEMS.find((w) => w.id === slug);
   const sections = getWorkSections(slug).slice(1);
 
+  const metaTitle = item
+    ? `${isEs ? item.titleEs : item.title} | Kirian Luna`
+    : isEs
+      ? "Proyecto | Kirian Luna"
+      : "Work | Kirian Luna";
+  const metaDescription = item
+    ? (isEs ? sections[0]?.whyEs : sections[0]?.whyEn) ||
+      (isEs
+        ? `Caso de estudio de ${item.titleEs}: ${item.roleEs} (${item.year}).`
+        : `Case study for ${item.title}: ${item.role} (${item.year}).`)
+    : isEs
+      ? "Proyecto no encontrado en el portafolio de Kirian Luna."
+      : "Project case study not found in Kirian Luna's portfolio.";
+
+  useDocumentMeta({
+    title: metaTitle,
+    description: metaDescription,
+    lang,
+    image: item ? (isEs ? item.imageEs : item.imageEn) : undefined,
+    pageType: "WebPage",
+    noindex: !item,
+  });
+
   // Return to whichever page the project was opened from. The origin travels
   // in this history entry's state: a detail opened from another detail goes
   // back sideways, while one opened from the home carousel or projects page
@@ -203,6 +215,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
     );
   };
 
+  const goBackRef = useRef(goBack);
+  useLayoutEffect(() => {
+    goBackRef.current = goBack;
+  });
+
   const [ready, setReady] = useState(false);
 
   const prefersReduced = useReducedMotion() ?? false;
@@ -221,7 +238,9 @@ function WorkDetailView({ lang }: WorkDetailProps) {
   const [lightboxDirection, setLightboxDirection] = useState<-1 | 1>(1);
   const cambioOpenRef = useRef(false);
   const justClosedCambioAtRef = useRef(0);
-  cambioOpenRef.current = openLightboxIndex !== null;
+  useLayoutEffect(() => {
+    cambioOpenRef.current = openLightboxIndex !== null;
+  }, [openLightboxIndex]);
 
   // Cambio is fully controlled: every Root reports which section it belongs to,
   // so only the Root the visitor clicked is open at a time.
@@ -295,11 +314,11 @@ function WorkDetailView({ lang }: WorkDetailProps) {
       ) {
         return;
       }
-      goBack();
+      goBackRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   const isLightboxOpen = openLightboxIndex !== null;
 

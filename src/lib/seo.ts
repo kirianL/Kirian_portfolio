@@ -6,6 +6,8 @@
  * llms.txt and Markdown endpoints never drift apart.
  */
 
+import { stripLocale } from "@/lib/localePath";
+
 export const SITE_URL = "https://kirian.dev";
 export const SITE_NAME = "Kirian Luna — Software Engineer";
 export const PERSON_ID = `${SITE_URL}/#person`;
@@ -36,8 +38,8 @@ export function withTrailingSlash(path: string): string {
  * Every route in this portfolio exists in both languages under `/es`, so the
  * counterpart URL can be derived by prefixing the locale segment.
  */
-export function defaultAlternates(pathname: string) {
-  const clean = pathname.replace(/^\/es(?=\/|$)/, "") || "/";
+function defaultAlternates(pathname: string) {
+  const clean = stripLocale(pathname) || "/";
   const en = withTrailingSlash(clean);
   const es = clean === "/" ? "/es/" : `/es${withTrailingSlash(clean)}`;
   return { en, es };
@@ -53,7 +55,7 @@ const translatedSlugs: Record<string, { en: string; es: string }> = {
 };
 
 export function resolveAlternates(pathname: string): { en?: string; es?: string } {
-  const clean = pathname.replace(/^\/es(?=\/|$)/, "").replace(/^\/+|\/+$/g, "");
+  const clean = stripLocale(pathname).replace(/^\/+|\/+$/g, "");
   const translated = translatedSlugs[clean];
   if (translated) return translated;
 
@@ -75,9 +77,7 @@ export function defaultBreadcrumbs(
   pathname: string,
   lang: "en" | "es",
 ): BreadcrumbItem[] {
-  const clean = withTrailingSlash(
-    pathname.replace(/^\/es(?=\/|$)/, "") || "/",
-  );
+  const clean = withTrailingSlash(stripLocale(pathname) || "/");
   if (clean === "/") return [];
 
   const items: BreadcrumbItem[] = [{ name: breadcrumbLabels["/"][lang], path: "/" }];
@@ -275,7 +275,7 @@ export const professionalServiceSchema = {
   },
 };
 
-export type ProjectSummary = {
+type ProjectSummary = {
   slug: string;
   name: string;
   description: string;
@@ -285,7 +285,7 @@ export type ProjectSummary = {
   stack: string[];
 };
 
-export const projects: ProjectSummary[] = [
+const projects: ProjectSummary[] = [
   {
     slug: "gigblades",
     name: "GigBlades",
@@ -367,41 +367,3 @@ export const projectItemListSchema = {
     },
   })),
 };
-
-export const EXPERIENCE = [
-  {
-    role: "Software Engineer",
-    company: "Ultimate Media Productions",
-    companyUrl: "https://ultimatemediaproductions.com",
-    period: "Jan 2026 – Present",
-    description:
-      "Designs and delivers custom digital solutions for clients, leading projects from requirements gathering to deployment. Builds scalable web applications, automates business workflows and integrates third-party APIs.",
-    stack: [
-      "Next.js",
-      "TypeScript",
-      "React 19",
-      "Node.js",
-      "PostgreSQL",
-      "Prisma ORM",
-      "Docker",
-    ],
-  },
-  {
-    role: "Full-Stack Developer",
-    company: "WebMasterCR",
-    companyUrl: "",
-    period: "Oct 2025 – Feb 2026",
-    description:
-      "Designed, developed and implemented end-to-end web applications across frontend and backend, including modern interfaces, performance optimization and REST APIs.",
-    stack: ["React", "TypeScript", "Node.js", "REST APIs", "Tailwind CSS"],
-  },
-  {
-    role: "Professional Internship: Academic Management System",
-    company: "Liceo Experimental Bilingüe de Pococí (LEBP)",
-    companyUrl: "",
-    period: "Jan 2026 – Apr 2026",
-    description:
-      "Built a full-stack academic management system centralizing student administration, enrollment, real-time attendance with email notifications, grades, PDF/Excel reports, RBAC and audit logs.",
-    stack: ["Next.js", "React 19", "TypeScript", "PostgreSQL", "Prisma ORM"],
-  },
-];

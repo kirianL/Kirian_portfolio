@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import AboutPolaroid, { type AboutPhotoView } from "@/components/about/AboutPolaroid";
 import InteractiveIdCard from "@/components/about/InteractiveIdCard";
 import RouteJourney from "@/components/about/RouteJourney";
 import ToolkitSection from "@/components/about/ToolkitSection";
 import RotatingContact from "@/components/hero/RotatingContact";
 import { ABOUT_GALLERY, ABOUT_PHOTOS } from "@/data/aboutPhotos";
-import { dictionaries } from "@/data/data";
+import { CONTACT } from "@/data/contact";
+import { copyText } from "@/lib/clipboard";
+import { getLenis } from "@/lib/lenis";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
@@ -15,29 +17,11 @@ interface AboutPageProps {
   lang: "en" | "es";
 }
 
-interface LenisLike {
-  stop?: () => void;
-  start?: () => void;
-}
-
-function getLenis(): LenisLike | undefined {
-  return (window as unknown as { __lenis?: LenisLike }).__lenis;
-}
-
 const inlineLinkClass =
   "text-[#d1c5ad] hover:text-[#ede3ce] underline decoration-[#d1c5ad]/35 hover:decoration-[#ede3ce] underline-offset-4 transition-colors duration-200";
 
-const GALLERY_IDS = ABOUT_GALLERY.filter((id) => id !== "portrait");
-
-/**
- * About owns its entrance the same way Labs does: the first visit of the
- * session plays the staggered reveal, coming back later lands at rest.
- */
-let aboutRevealedOnce = false;
-
 export default function AboutPage({ lang }: AboutPageProps) {
   const isEs = lang === "es";
-  const data = dictionaries[isEs ? "ES" : "EN"];
   const locale = isEs ? "es" : "en";
 
   useDocumentMeta({
@@ -60,17 +44,11 @@ export default function AboutPage({ lang }: AboutPageProps) {
   // for the viewport instead of playing before they are seen.
   // The entrance animation always plays, on every device and on every visit,
   // so the About page feels consistent with Labs and the rest of the site.
-  const skipReveal = useMemo(() => false, []);
-  useEffect(() => {
-    aboutRevealedOnce = true;
-  }, []);
-
   const idCardRef = useRiseIn<HTMLDivElement>({
     start: "now",
     delay: 40,
     distance: 14,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const titleRef = useLineReveal<HTMLHeadingElement>({
@@ -80,7 +58,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 200,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const bioRef = useRiseIn<HTMLParagraphElement>({
@@ -88,7 +65,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 430,
     distance: 10,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
@@ -98,7 +74,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     stagger: 90,
     distance: 14,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const journeyTitleRef = useLineReveal<HTMLHeadingElement>({
@@ -108,7 +83,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 60,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const journeyBioRef = useLineReveal<HTMLParagraphElement>({
@@ -116,7 +90,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 140,
     stagger: 55,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const journeyPathRef = useLineReveal<HTMLParagraphElement>({
@@ -124,7 +97,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 200,
     stagger: 55,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
@@ -134,7 +106,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     stagger: 90,
     distance: 14,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const outsideTitleRef = useLineReveal<HTMLHeadingElement>({
@@ -144,7 +115,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 60,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const outsideListRef = useRiseIn<HTMLUListElement>({
@@ -153,7 +123,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     stagger: 75,
     distance: 10,
     duration: 700,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const outsideExtra1Ref = useLineReveal<HTMLParagraphElement>({
@@ -161,7 +130,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 140,
     stagger: 55,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const outsideExtra2Ref = useLineReveal<HTMLParagraphElement>({
@@ -169,7 +137,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 200,
     stagger: 55,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const contactRef = useRiseIn<HTMLDivElement>({
@@ -177,7 +144,6 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 240,
     distance: 8,
     duration: 700,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const closingRef = useRiseIn<HTMLParagraphElement>({
@@ -185,11 +151,10 @@ export default function AboutPage({ lang }: AboutPageProps) {
     delay: 280,
     distance: 8,
     duration: 700,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
-  const photos: AboutPhotoView[] = GALLERY_IDS.map((id) => {
+  const photos: AboutPhotoView[] = ABOUT_GALLERY.map((id) => {
     const item = ABOUT_PHOTOS[id];
     return {
       ...item,
@@ -253,36 +218,7 @@ export default function AboutPage({ lang }: AboutPageProps) {
   }, [openIndex]);
 
   const handleCopyEmail = async (email: string): Promise<boolean> => {
-    if (!email) return false;
-
-    let copied = false;
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(email);
-        copied = true;
-      } catch {
-        copied = false;
-      }
-    }
-
-    if (!copied) {
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = email;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.top = "-9999px";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        textarea.setSelectionRange(0, email.length);
-        copied = document.execCommand("copy");
-        document.body.removeChild(textarea);
-      } catch {
-        copied = false;
-      }
-    }
-
+    const copied = await copyText(email);
     if (copied) playSound("success");
     return copied;
   };
@@ -490,7 +426,7 @@ export default function AboutPage({ lang }: AboutPageProps) {
                     <li>
                       Probar herramientas nuevas y construir proyectos pequeños en{" "}
                       <a
-                        href={data.contact.github}
+                        href={CONTACT.github}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={inlineLinkClass}
@@ -508,7 +444,7 @@ export default function AboutPage({ lang }: AboutPageProps) {
                     <li>
                       Testing new tools and shipping small experiments on{" "}
                       <a
-                        href={data.contact.github}
+                        href={CONTACT.github}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={inlineLinkClass}
@@ -560,11 +496,11 @@ export default function AboutPage({ lang }: AboutPageProps) {
                 <span>{isEs ? "Escríbeme a" : "Reach out to me at"}</span>
                 <RotatingContact
                   lang={isEs ? "ES" : "EN"}
-                  email={data.contact.email}
-                  discordUrl={data.contact.discord}
-                  discordUser={data.contact.discordUser}
+                  email={CONTACT.email}
+                  discordUrl={CONTACT.discord}
+                  discordUser={CONTACT.discordUser}
                   instagramUrl="https://www.instagram.com/kiluzie/"
-                  linkedinUrl={data.contact.linkedin}
+                  linkedinUrl={CONTACT.linkedin}
                   onCopyEmail={handleCopyEmail}
                 />
               </div>

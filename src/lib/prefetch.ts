@@ -1,4 +1,5 @@
 import * as React from "react";
+import { normalizeRouteKey } from "@/lib/localePath";
 
 // ---------------------------------------------------------------------------
 // Route chunk prefetcher
@@ -6,20 +7,6 @@ import * as React from "react";
 
 const routePromises = new Map<string, Promise<unknown>>();
 const loadedRoutes = new Set<string>();
-
-function normalizeRouteKey(path: string): string {
-  if (typeof path !== "string" || path.length === 0) return "/";
-  const base = path.split(/[?#]/, 1)[0] || "/";
-  let normalized = base.replace(/\/+$/, "");
-  if (normalized === "") normalized = "/";
-
-  // Strip a leading /es prefix so /es/projects matches /projects, etc.
-  if (normalized === "/es") return "/";
-  if (normalized.startsWith("/es/")) {
-    return normalized.slice(3) || "/";
-  }
-  return normalized;
-}
 
 function getRouteLoader(key: string): (() => Promise<unknown>) | null {
   if (key === "/projects") return () => import("@/pages/ProjectsPage");
@@ -86,30 +73,52 @@ interface TrajectoryEntry {
   onPrefetch: () => void;
   hitSlop: number;
   fired: boolean;
+  rect: DOMRect | null;
+  rectAt: number | null;
 }
 
 const entries = new Map<HTMLElement, TrajectoryEntry>();
-let samples: { x: number; y: number; t: number }[] = [];
+const samples: { x: number; y: number; t: number }[] = [];
 let listenerAttached = false;
+let moveRafId = 0;
+let pendingMove: { x: number; y: number; t: number } | null = null;
 
-function ensureListener() {
-  if (listenerAttached) return;
-  if (typeof window === "undefined") return;
-  let fine = false;
-  try {
-    fine = window.matchMedia("(pointer: fine)").matches;
-  } catch {
-    fine = false;
+function invalidateRects() {
+  for (const entry of entries.values()) {
+    entry.rect = null;
+    entry.rectAt = null;
   }
-  if (!fine) return;
-  listenerAttached = true;
-  window.addEventListener("pointermove", handleMove, { passive: true });
 }
 
-function handleMove(e: PointerEvent) {
-  const now = performance.now();
-  samples.push({ x: e.clientX, y: e.clientY, t: now });
-  samples = samples.filter((s) => now - s.t < 200).slice(-6);
+function cachedRect(el: HTMLElement, entry: TrajectoryEntry): DOMRect | null {
+  if (
+    entry.rect &&
+    entry.rectAt !== null &&
+    performance.now() - entry.rectAt < 1000
+  ) {
+    return entry.rect;
+  }
+  try {
+    entry.rect = el.getBoundingClientRect();
+    entry.rectAt = performance.now();
+    return entry.rect;
+  } catch {
+    entry.rect = null;
+    entry.rectAt = null;
+    return null;
+  }
+}
+
+function processMove() {
+  moveRafId = 0;
+  const move = pendingMove;
+  pendingMove = null;
+  if (!move) return;
+
+  const now = move.t;
+  samples.push({ x: move.x, y: move.y, t: now });
+  while (samples.length > 0 && now - samples[0].t >= 200) samples.shift();
+  if (samples.length > 6) samples.splice(0, samples.length - 6);
 
   let vx = 0;
   let vy = 0;
@@ -124,17 +133,13 @@ function handleMove(e: PointerEvent) {
   }
 
   // Project cursor 120ms ahead.
-  const px = e.clientX + vx * 120;
-  const py = e.clientY + vy * 120;
+  const px = move.x + vx * 120;
+  const py = move.y + vy * 120;
 
   for (const [el, entry] of entries) {
     if (entry.fired) continue;
-    let rect: DOMRect;
-    try {
-      rect = el.getBoundingClientRect();
-    } catch {
-      continue;
-    }
+    const rect = cachedRect(el, entry);
+    if (!rect) continue;
     const slop = entry.hitSlop;
     if (
       px >= rect.left - slop &&
@@ -152,7 +157,38 @@ function handleMove(e: PointerEvent) {
   }
 }
 
+function handleMove(e: PointerEvent) {
+  pendingMove = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (!moveRafId) moveRafId = requestAnimationFrame(processMove);
+}
+
+function ensureListener() {
+  if (listenerAttached) return;
+  if (typeof window === "undefined") return;
+  let fine: boolean;
+  try {
+    fine = window.matchMedia("(pointer: fine)").matches;
+  } catch {
+    fine = false;
+  }
+  if (!fine) return;
+  listenerAttached = true;
+  window.addEventListener("pointermove", handleMove, { passive: true });
+  window.addEventListener("scroll", invalidateRects, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("resize", invalidateRects, { passive: true });
+}
+
 function register(el: HTMLElement, entry: TrajectoryEntry) {
+  try {
+    entry.rect = el.getBoundingClientRect();
+    entry.rectAt = performance.now();
+  } catch {
+    entry.rect = null;
+    entry.rectAt = null;
+  }
   entries.set(el, entry);
   ensureListener();
 }
@@ -171,7 +207,13 @@ export function useTrajectoryPrefetch<T extends HTMLElement>(
 
   const nodeRef = React.useRef<T | null>(null);
   const onPrefetchRef = React.useRef(onPrefetch);
-  onPrefetchRef.current = onPrefetch;
+  React.useLayoutEffect(() => {
+    onPrefetchRef.current = onPrefetch;
+  }, [onPrefetch]);
+  const externalRefBox = React.useRef(externalRef);
+  React.useLayoutEffect(() => {
+    externalRefBox.current = externalRef;
+  }, [externalRef]);
 
   const setRef = React.useCallback(
     (node: T | null) => {
@@ -185,19 +227,22 @@ export function useTrajectoryPrefetch<T extends HTMLElement>(
           onPrefetch: () => onPrefetchRef.current(),
           hitSlop,
           fired: false,
+          rect: null,
+          rectAt: null,
         };
         register(node as unknown as HTMLElement, entry);
       }
 
-      if (externalRef) {
-        if (typeof externalRef === "function") {
-          (externalRef as (n: T | null) => void)(node);
+      const ext = externalRefBox.current;
+      if (ext) {
+        if (typeof ext === "function") {
+          (ext as (n: T | null) => void)(node);
         } else {
-          (externalRef as React.MutableRefObject<T | null>).current = node;
+          (ext as React.MutableRefObject<T | null>).current = node;
         }
       }
     },
-    [enabled, hitSlop, externalRef],
+    [enabled, hitSlop],
   );
 
   const fired = React.useRef(false);

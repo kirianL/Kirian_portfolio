@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CONTRIBUTION_SNAPSHOT,
   fetchContributions,
+  loadSnapshot,
   type ContributionDay,
   type ContributionsData,
 } from "@/lib/github-contributions";
+import "@/styles/github-activity.css";
 
 /**
  * Seating-plan layout: blocks of seats separated by aisles, rows labelled A–F/H,
@@ -147,7 +149,6 @@ interface GitHubActivityNoteProps {
 
 export default function GitHubActivityNote({ lang, active }: GitHubActivityNoteProps) {
   const [data, setData] = useState<ContributionsData>(CONTRIBUTION_SNAPSHOT);
-  const [resolved, setResolved] = useState(false);
   const hasRequestedRef = useRef(false);
   const wide = useWideLayout();
   const plan = wide ? PLANS.wide : PLANS.compact;
@@ -159,23 +160,18 @@ export default function GitHubActivityNote({ lang, active }: GitHubActivityNoteP
     setData((prev) =>
       JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
     );
-    setResolved(true);
   };
 
-  // Warm the cache once the hero settles so the first hover is already populated.
+  // Load the snapshot and network calendar only the first time the note is
+  // activated, matching LifePhotosNote: nothing fetches on mount while inactive.
   useEffect(() => {
-    if (hasRequestedRef.current || typeof window === "undefined") return;
-    const timer = window.setTimeout(() => {
-      hasRequestedRef.current = true;
-      fetchContributions().then(applyData);
-    }, 2600);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!active || hasRequestedRef.current || resolved) return;
+    if (!active || hasRequestedRef.current) return;
     hasRequestedRef.current = true;
     let cancelled = false;
+    loadSnapshot().then((snapshot) => {
+      if (cancelled) return;
+      applyData(snapshot);
+    });
     fetchContributions().then((next) => {
       if (cancelled) return;
       applyData(next);
@@ -183,7 +179,7 @@ export default function GitHubActivityNote({ lang, active }: GitHubActivityNoteP
     return () => {
       cancelled = true;
     };
-  }, [active, resolved]);
+  }, [active]);
 
   const { seats, total, busiest, today } = useMemo(() => {
     const recent = data.days.slice(-daysShown);
@@ -235,6 +231,11 @@ export default function GitHubActivityNote({ lang, active }: GitHubActivityNoteP
 
   return (
     <span className="gh-activity">
+      <span className="sr-only">
+        {lang === "ES"
+          ? `${label} en los últimos ${daysShown} días`
+          : `${label} in the last ${daysShown} days`}
+      </span>
       <span className="gh-card">
         <span className="gh-card-head">
           <span className="gh-total">{label}</span>

@@ -9,7 +9,7 @@ import * as React from "react";
  * row reads as a hierarchy instead of three identical chips.
  */
 
-export function splitRole(role: string) {
+function splitRole(role: string) {
   // The parts are joined with "&" in English and "e"/"y" in Spanish and
   // Portuguese; requiring the surrounding spaces keeps words intact.
   return role

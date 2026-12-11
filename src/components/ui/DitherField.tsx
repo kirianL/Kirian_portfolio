@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import "./dither-field.css";
+import { useEffect, useRef } from "react";
+import { compileShader, createProgram } from "@/lib/webgl";
 
 /**
  * Dither field.
@@ -103,21 +103,10 @@ const VERTEX = `attribute vec2 corner;
 void main() { gl_Position = vec4(corner, 0.0, 1.0); }`;
 
 interface DitherFieldProps {
-  children?: ReactNode;
   className?: string;
-  /**
-   * `footer` trims the height and fades the drawing from the bottom edge of the
-   * block upwards, so the field grows out of the page instead of sitting in a
-   * rectangle.
-   */
-  variant?: "field" | "footer";
 }
 
-export default function DitherField({
-  children,
-  className = "",
-  variant = "field",
-}: DitherFieldProps) {
+export default function DitherField({ className = "" }: DitherFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -129,22 +118,20 @@ export default function DitherField({
 
     gl.clearColor(0, 0, 0, 0);
 
-    const compile = (type: number, source: string) => {
-      const part = gl.createShader(type);
-      if (!part) return null;
-      gl.shaderSource(part, source);
-      gl.compileShader(part);
-      return part;
-    };
+    const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX);
+    const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+    if (!vertex || !fragment) {
+      if (vertex) gl.deleteShader(vertex);
+      if (fragment) gl.deleteShader(fragment);
+      return;
+    }
 
-    const program = gl.createProgram();
-    const vertex = compile(gl.VERTEX_SHADER, VERTEX);
-    const fragment = compile(gl.FRAGMENT_SHADER, FRAGMENT);
-    if (!program || !vertex || !fragment) return;
-
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
+    const program = createProgram(gl, vertex, fragment);
+    if (!program) {
+      gl.deleteShader(vertex);
+      gl.deleteShader(fragment);
+      return;
+    }
     gl.useProgram(program);
 
     const vertexBuffer = gl.createBuffer();
@@ -166,13 +153,9 @@ export default function DitherField({
     const mode = gl.getUniformLocation(program, "u_mode");
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isFooter = variant === "footer";
     let frame = 0;
     let seen = true;
     let lastDraw = 0;
-
-    const getRenderDpr = () =>
-      isFooter ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 
     // The canvas colour is inherited from CSS and only changes with the theme,
     // so it is read on mount and on resize. getComputedStyle inside the draw
@@ -199,11 +182,10 @@ export default function DitherField({
       gl.uniform3fv(tone, colour);
       gl.uniform2f(size, canvas.width, canvas.height);
       gl.uniform1f(time, still ? 8 : now / 1000);
-      gl.uniform1f(mode, isFooter ? 1 : 0);
+      gl.uniform1f(mode, 1);
       // `u_field` is how many device pixels one cloud cell spans. Keeping a fixed
       // CSS-pixel cell scale prevents wide footers from stretching into blobs.
-      const dpr = getRenderDpr();
-      gl.uniform1f(field, isFooter ? 140 * dpr : canvas.height);
+      gl.uniform1f(field, 140);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (visible() && !still) frame = requestAnimationFrame(draw);
@@ -214,9 +196,8 @@ export default function DitherField({
     };
 
     const sized = new ResizeObserver(() => {
-      const dpr = getRenderDpr();
-      canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-      canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+      canvas.width = Math.max(1, Math.floor(canvas.clientWidth));
+      canvas.height = Math.max(1, Math.floor(canvas.clientHeight));
       gl.viewport(0, 0, canvas.width, canvas.height);
       // Clear on every resize: on iOS the canvas can show its default buffer
       // for one frame, which reads as a grey box over the page colour.
@@ -251,20 +232,13 @@ export default function DitherField({
       // browser's ~16 context budget after the component unmounts.
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, [variant]);
+  }, []);
 
   return (
-    <section
-      className={[
-        "dh-dither",
-        variant === "footer" ? "dh-dither--footer" : "",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      <canvas ref={canvasRef} className="dh-dither-art" aria-hidden="true" />
-      <div className="dh-dither-content">{children}</div>
-    </section>
+    <canvas
+      ref={canvasRef}
+      className={["dh-dither-art", className].filter(Boolean).join(" ")}
+      aria-hidden="true"
+    />
   );
 }

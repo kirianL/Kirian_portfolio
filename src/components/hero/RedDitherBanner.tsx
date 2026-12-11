@@ -1,7 +1,14 @@
 import * as React from "react";
 import { useLayoutEffect, useRef } from "react";
+import { compileShader, createProgram } from "@/lib/webgl";
 
 const SHADER_EPOCH = typeof performance !== "undefined" ? performance.now() : 0;
+
+// The shader compile (~17 noise evals/pixel) used to run one rAF after mount,
+// squarely on the first-paint path. First boot of the session now waits for
+// idle so hero text paints first; later mounts (returning from a detail page)
+// boot on the next frame because the flight capture needs live pixels.
+let firstBootDone = false;
 
 const VS = `#version 300 es
 in vec2 aPosition;
@@ -123,39 +130,56 @@ export default function RedDitherBanner() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useLayoutEffect(() => {
+    let cancelBoot: (() => void) | undefined;
+    let cleanupInit: (() => void) | undefined;
+
+    const init = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const isFlyingBoot = document.documentElement.dataset.vt === "flying";
+    if (!isFlyingBoot) canvas.style.opacity = "0";
 
     const gl = canvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
       powerPreference: "low-power",
-      preserveDrawingBuffer: true,
     });
     if (!gl) return;
 
-    const compile = (type: number, src: string) => {
-      const shader = gl.createShader(type);
-      if (!shader) return null;
-      gl.shaderSource(shader, src);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
-        return null;
+    // Renderer-aware quality: the fbm stack is ~17 noise evals per fragment.
+    // On a real GPU that is trivial; on software rasterizers (SwiftShader in
+    // headless Chrome/Lighthouse, llvmpipe) it becomes sustained CPU load.
+    // The shader works in CSS pixels (uResolution), so a smaller backing
+    // store keeps the exact dither pitch and only softens the glow gradient.
+    let renderScale = window.matchMedia("(pointer: coarse)").matches ? 0.75 : 1;
+    let frameIntervalMs = 33;
+    try {
+      const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer = debugInfo
+        ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
+        : "";
+      if (/swiftshader|llvmpipe|software/i.test(renderer)) {
+        renderScale = 0.5;
+        frameIntervalMs = 66;
       }
-      return shader;
-    };
+    } catch {
+      // Renderer string unavailable — coarse-pointer defaults above stand.
+    }
 
-    const vs = compile(gl.VERTEX_SHADER, VS);
-    const fs = compile(gl.FRAGMENT_SHADER, FS);
-    if (!vs || !fs) return;
+    const vs = compileShader(gl, gl.VERTEX_SHADER, VS);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FS);
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      return;
+    }
 
-    const prog = gl.createProgram();
-    if (!prog) return;
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+    const prog = createProgram(gl, vs, fs);
+    if (!prog) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
 
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -177,11 +201,16 @@ export default function RedDitherBanner() {
     let cssW = 1;
     let cssH = 1;
 
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const start = performance.now();
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      // Cap at 1x: the fbm stack is ~25 noise evals per pixel, so every extra
-      // device pixel repeats the full cost. The dithered look upscales cleanly.
-      const dpr = Math.min(window.devicePixelRatio || 1, 1);
+      // Cap at 1x times the adaptive renderScale: the fbm stack repeats its
+      // full cost per device pixel, and the dithered look upscales cleanly.
+      const dpr = Math.min(window.devicePixelRatio || 1, 1) * renderScale;
       const w = Math.max(1, Math.floor(rect.width * dpr));
       const h = Math.max(1, Math.floor(rect.height * dpr));
       cssW = Math.max(1, rect.width);
@@ -190,6 +219,12 @@ export default function RedDitherBanner() {
         canvas.width = w;
         canvas.height = h;
         gl.viewport(0, 0, w, h);
+        if (reducedMotion) {
+          gl.useProgram(prog);
+          gl.uniform1f(uTime, 12.0);
+          gl.uniform2f(uRes, cssW, cssH);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
       }
     };
 
@@ -197,20 +232,17 @@ export default function RedDitherBanner() {
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
     let rafId = 0;
     let lastDraw = 0;
     let visible = true;
-    const start = performance.now();
 
     const draw = (now: number) => {
       if (!visible) return;
       if (!reducedMotion) {
         rafId = requestAnimationFrame(draw);
-        // ~30fps is plenty for a slow fbm drift and halves the GPU cost.
-        if (now - lastDraw < 33) return;
+        // ~30fps is plenty for a slow fbm drift and halves the GPU cost
+        // (15fps on software rasterizers, see renderScale above).
+        if (now - lastDraw < frameIntervalMs) return;
       }
       lastDraw = now;
       gl.useProgram(prog);
@@ -234,6 +266,13 @@ export default function RedDitherBanner() {
     io.observe(canvas);
 
     const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
       if (!document.hidden && visible && !reducedMotion && !rafId) {
         rafId = requestAnimationFrame(draw);
       }
@@ -251,6 +290,19 @@ export default function RedDitherBanner() {
       rafId = requestAnimationFrame(draw);
     }
 
+    // Fade the freshly compiled shader in instead of popping it over the
+    // already-painted hero (skipped for VT flights and reduced motion).
+    if (!isFlyingBoot) {
+      if (!reducedMotion) {
+        canvas.style.transition = "opacity 700ms ease-out";
+        requestAnimationFrame(() => {
+          canvas.style.opacity = "1";
+        });
+      } else {
+        canvas.style.opacity = "1";
+      }
+    }
+
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
@@ -261,6 +313,37 @@ export default function RedDitherBanner() {
       gl.deleteShader(vs);
       gl.deleteShader(fs);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
+    };
+    };
+
+    if (document.documentElement.dataset.vt === "flying") {
+      cleanupInit = init();
+    } else if (firstBootDone) {
+      const bootRaf = requestAnimationFrame(() => {
+        cleanupInit = init();
+      });
+      cancelBoot = () => cancelAnimationFrame(bootRaf);
+    } else {
+      const runInit = () => {
+        firstBootDone = true;
+        cleanupInit = init();
+      };
+      const winIdle = window as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof winIdle.requestIdleCallback === "function") {
+        const idleId = winIdle.requestIdleCallback(runInit, { timeout: 1500 });
+        cancelBoot = () => winIdle.cancelIdleCallback?.(idleId);
+      } else {
+        const timerId = window.setTimeout(runInit, 1000);
+        cancelBoot = () => window.clearTimeout(timerId);
+      }
+    }
+
+    return () => {
+      cancelBoot?.();
+      cleanupInit?.();
     };
   }, []);
 

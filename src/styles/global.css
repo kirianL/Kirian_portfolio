@@ -1,24 +1,8 @@
 ﻿@import "tailwindcss";
 @import "./theme.css";
 
-:root {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-}
-
 @font-face {
-  font-family: "Chillax";
-  src:
-    url("../assets/fonts/fonts/Chillax-Variable.woff2") format("woff2"),
-    url("../assets/fonts/fonts/Chillax-Variable.woff") format("woff"),
-    url("../assets/fonts/fonts/Chillax-Bold.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Inter-Fallback";
+  font-family: "Inter Fallback";
   src: local("Arial");
   ascent-override: 90.2%;
   descent-override: 22.5%;
@@ -27,13 +11,12 @@
 }
 
 @font-face {
-  font-family: "Insomnyacs";
-  src:
-    url("/fonts/Insomnyacs.otf") format("opentype"),
-    url("/fonts/Insomnyacs.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
+  font-family: "Instrument Serif Fallback";
+  src: local("Georgia");
+  ascent-override: 93%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 86%;
 }
 
 html,
@@ -95,22 +78,6 @@ html.lenis body {
   -ms-overflow-style: none;
 }
 
-.root {
-  isolation: isolate;
-}
-
-.small-shadow {
-  box-shadow:
-    2px 2px 4px rgba(0, 0, 0, 0.02),
-    0 1px 2px rgba(0, 0, 0, 0.03);
-}
-
-.medium-shadow {
-  box-shadow:
-    0 4px 16px 0 rgba(0, 0, 0, 0.06),
-    0 1.5px 6px 0 rgba(0, 0, 0, 0.04);
-}
-
 /* Custom theme mapping to expose Radix colors to Tailwind v4 classes */
 @theme {
   --font-sans:
@@ -119,10 +86,6 @@ html.lenis body {
   --font-mono:
     "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     monospace;
-  --font-chillax: "Chillax", sans-serif;
-  --font-insomnyacs: "Insomnyacs", sans-serif;
-  --font-serif: "Newsreader", "Instrument Serif", Georgia, serif;
-  --font-figgle: "Newsreader", "Instrument Serif", Georgia, serif;
   --font-hand: "Caveat", cursive;
   --font-hero-sans: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-hero-serif: "Instrument Serif", "Instrument Serif Fallback", Georgia, serif;
@@ -130,7 +93,7 @@ html.lenis body {
 
 @layer components {
   .font-hero-sans {
-    font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-hero-sans);
     font-size: 16px;
     font-weight: 450;
     line-height: 21px;
@@ -146,14 +109,6 @@ html.lenis body {
     color: #d1c5ad;
   }
 }
-
-.font-name {
-  font-family: var(--font-insomnyacs), sans-serif;
-  letter-spacing: 0.08em;
-  word-spacing: 0.12em;
-}
-
-
 
 @layer base {
   html {
@@ -351,15 +306,6 @@ html.lenis body {
   }
 }
 
-@keyframes vtFadeOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 .route-fallback-enter {
   animation: vtFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -397,125 +343,6 @@ html.lenis body {
   opacity: 0.12;
   transition-duration: 700ms;
   transition-delay: 150ms;
-}
-
-/* Costa Rica Flag Smooth Sweep Hover */
-.cr-location-text {
-  position: relative;
-  display: inline-block;
-}
-
-.cr-location-flag-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background-image: linear-gradient(
-    90deg,
-    #002b7f 0%,
-    #2563eb 18%,
-    #94a3b8 33%,
-    #ce1126 50%,
-    #94a3b8 67%,
-    #2563eb 82%,
-    #002b7f 100%
-  );
-  background-size: 220% 100%;
-  background-position: var(--cr-x, 50%) 50%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  transition: opacity 180ms ease-out;
-}
-
-html.dark .cr-location-flag-layer {
-  background-image: linear-gradient(
-    90deg,
-    #3b82f6 0%,
-    #60a5fa 18%,
-    #f1f5f9 33%,
-    #ef4444 50%,
-    #f1f5f9 67%,
-    #60a5fa 82%,
-    #3b82f6 100%
-  );
-}
-
-@media (hover: hover) {
-  .cr-location-badge:hover .cr-location-flag-layer {
-    opacity: 1;
-  }
-}
-
-/* Costa Rica -> Puerto LimÃ³n Floating Branch Connector */
-.cr-limon-branch {
-  position: absolute;
-  top: calc(100% + 1px);
-  left: 0.65rem;
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 0.3rem;
-  pointer-events: none;
-  z-index: 20;
-  opacity: 0;
-  transform: translateY(-2px);
-  transition:
-    opacity 160ms ease-out,
-    transform 180ms ease-out;
-}
-
-.cr-branch-svg {
-  width: 15px;
-  height: 15px;
-  color: color-mix(in srgb, #059669 40%, var(--color-grayscale-7));
-  flex-shrink: 0;
-  margin-bottom: 4px;
-}
-
-html.dark .cr-branch-svg {
-  color: color-mix(in srgb, #34d399 45%, var(--color-grayscale-7));
-}
-
-.cr-branch-path {
-  stroke-dasharray: 28;
-  stroke-dashoffset: 28;
-  transition: stroke-dashoffset 180ms ease-out;
-}
-
-.cr-limon-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  color: var(--color-grayscale-12);
-  transition: color 180ms ease-out;
-}
-
-@media (hover: hover) {
-  .cr-location-badge:hover .cr-limon-branch {
-    opacity: 1;
-    transform: translateY(0);
-    transition:
-      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .cr-location-badge:hover .cr-branch-path {
-    stroke-dashoffset: 0;
-    transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1) 20ms;
-  }
-
-  .cr-location-badge:hover .cr-limon-label {
-    color: #059669;
-    transition: color 480ms ease-out 160ms;
-  }
-
-  html.dark .cr-location-badge:hover .cr-limon-label {
-    color: #34d399;
-  }
 }
 
 /* Bio Hand-Drawn Marks + Dimmer Overlay + Handwritten Note (henribredt.de timing)
@@ -942,7 +769,7 @@ html.dark .cr-branch-svg {
 
 .cr-date-line {
   font-size: 16px;
-  color: #f5f5f7a;
+  color: #f5f5f57a;
 }
 
 .cr-status-line {
@@ -1270,6 +1097,94 @@ html.dark .cr-branch-svg {
   }
 }
 
+/* V2: motion-free micro-animations. RoleTicker word swap (exit layer blurs
+   up over the entering word while the pill width eases to the new word),
+   RotatingContact copied badge, and the footer copy-label width. */
+.role-ticker-shell {
+  transition: width 380ms cubic-bezier(0.34, 1.25, 0.4, 1);
+}
+
+.role-word-enter {
+  animation: role-word-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.role-word-exit {
+  animation: role-word-out 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  pointer-events: none;
+}
+
+@keyframes role-word-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes role-word-out {
+  from {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-10px);
+  }
+}
+
+.copied-badge {
+  animation: copied-badge-in 150ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.copied-badge.is-leaving {
+  animation: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+.copied-badge.is-reduced {
+  animation: none;
+  transition: none;
+}
+
+@keyframes copied-badge-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.footer-copy-label-width {
+  transition:
+    width 340ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role-ticker-shell,
+  .role-word-enter,
+  .role-word-exit,
+  .copied-badge,
+  .footer-copy-label-width {
+    transition-duration: 0ms;
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .contact-rotate svg,
   .contact-rotate,
@@ -1531,133 +1446,6 @@ html.dark .cr-branch-svg {
   }
 }
 
-/* ==========================================================================
-   Navbar & Mobile Menu Drawer
-   ========================================================================== */
-.burger-line {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  height: 1.75px;
-  margin-top: -0.875px;
-  border-radius: 999px;
-  background-color: currentColor;
-  pointer-events: none;
-  transform-origin: left center;
-  transition: transform 200ms var(--ease-out);
-}
-
-.burger-line--top {
-  width: 18px;
-  transform: translate3d(0, -3.5px, 0);
-}
-
-.burger-line--bottom {
-  width: 18px;
-  transform: translate3d(0, 3.5px, 0) scaleX(0.67);
-}
-
-.mobile-burger-btn[aria-expanded="true"] .burger-line--top {
-  transform: translate3d(0, 0, 0) rotate(45deg);
-  transform-origin: center;
-}
-
-.mobile-burger-btn[aria-expanded="true"] .burger-line--bottom {
-  transform: translate3d(0, 0, 0) rotate(-45deg) scaleX(1);
-  transform-origin: center;
-}
-
-.mobile-menu-drawer {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translate3d(0, -8px, 0);
-  transition:
-    opacity 160ms var(--ease-out) 0ms,
-    transform 160ms var(--ease-out) 0ms,
-    visibility 0s linear 160ms;
-}
-
-.mobile-menu-drawer[data-open="true"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translate3d(0, 0, 0);
-  transition:
-    opacity 220ms var(--ease-drawer) 0ms,
-    transform 220ms var(--ease-drawer) 0ms,
-    visibility 0s linear 0s;
-}
-
-.mobile-menu-item {
-  opacity: 1;
-  transform: none;
-}
-
-.mobile-menu-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background-color: transparent;
-  transition: background-color 200ms ease, transform 200ms ease;
-}
-
-.mobile-menu-item[data-active="true"] .mobile-menu-dot {
-  background-color: var(--color-accent-9, #3554e0);
-  transform: scale(1.1);
-}
-
-/* Costa Rica Micro-Flag Animation */
-.cr-flag-container {
-  position: relative;
-  transform-origin: center center;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  animation: cr-flag-wave 4.5s ease-in-out infinite;
-}
-
-.cr-tico-btn:hover .cr-flag-container {
-  transform: translateY(-0.5px) scale(1.06);
-}
-
-@keyframes cr-flag-wave {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  33% {
-    transform: translateY(-0.35px) rotate(-1deg);
-  }
-  66% {
-    transform: translateY(0.2px) rotate(1deg);
-  }
-}
-
-.cr-flag-sheen {
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 200%;
-  height: 100%;
-  pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 80%
-  );
-  will-change: transform;
-  animation: cr-flag-sheen 4.5s ease-in-out infinite;
-}
-
-@keyframes cr-flag-sheen {
-  0% {
-    transform: translateX(-50%);
-  }
-  45%,
-  100% {
-    transform: translateX(100%);
-  }
-}
 
 
 
@@ -1934,177 +1722,6 @@ html.dark .cr-branch-svg {
   }
 }
 
-/* Detail hero + info — the hero "settles" into center on entry: a gentle
-   lift + scale from 0.95, compositor-only transform/opacity, no jank. The box
-   keeps the thumbnail's 16:10 ratio in CSS as well as in the markup: the
-   shared-element flight interpolates the two boxes, so the target must not
-   depend on whether the file has decoded (a collapsed box morph ends with a
-   snap). */
-.work-detail__hero {
-  aspect-ratio: 16 / 10;
-  box-shadow: 0 24px 80px -30px rgba(0, 0, 0, 0.9);
-  opacity: 0;
-  transform: translateY(18px) scale(0.95);
-  transform-origin: 50% 40%;
-  transition: opacity var(--work-dur-hero) var(--work-ease-out),
-    transform var(--work-dur-hero) var(--work-ease-out);
-}
-.work-detail__hero.is-ready {
-  opacity: 1;
-  transform: none;
-}
-
-/* Hero only settles once; no long-lived compositor layer is left behind. */
-
-@media (min-width: 1600px) {
-  .work-detail .work-col-header {
-    max-width: 720px;
-  }
-}
-
-@media (min-width: 2000px) {
-  .work-detail .work-col-header {
-    max-width: 860px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .work-detail__hero {
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Section notes — the panel opens by animating a grid row from 0fr to 1fr, so
-   the disclosure has a real height transition without measuring the text in JS.
-   The inner wrapper carries the overflow clip; `aria-hidden` on the region keeps
-   the collapsed copy out of the accessibility tree. */
-.work-note-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 260ms var(--work-ease-out),
-    opacity 180ms var(--work-ease-out);
-}
-
-.work-note-panel > div {
-  overflow: hidden;
-}
-
-.work-note-panel[data-open="true"] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.work-note-pencil__ink {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  stroke-opacity: 0.62;
-}
-
-.work-note-pencil__travel {
-  transform-box: view-box;
-  offset-path: path("M 2.9 18.9 C 4.4 17.4 5.6 20.3 7.1 18.6 C 8.3 17.2 9.3 19.5 10.2 17.6");
-  offset-anchor: 10.2px 17.6px;
-  offset-distance: 100%;
-  offset-rotate: 0deg;
-}
-
-.work-note-pencil__nib {
-  transform-box: view-box;
-  transform-origin: 10.2px 17.6px;
-}
-
-.work-note-trigger:hover .work-note-pencil__ink,
-.work-note-trigger:focus-visible .work-note-pencil__ink {
-  animation: work-note-draw 760ms cubic-bezier(0.42, 0.02, 0.2, 1) both;
-}
-
-.work-note-trigger:hover .work-note-pencil__travel,
-.work-note-trigger:focus-visible .work-note-pencil__travel {
-  animation: work-note-travel 760ms cubic-bezier(0.42, 0.02, 0.2, 1) both;
-}
-
-.work-note-trigger:hover .work-note-pencil__nib,
-.work-note-trigger:focus-visible .work-note-pencil__nib {
-  animation: work-note-nib 760ms cubic-bezier(0.42, 0.02, 0.2, 1) both;
-}
-
-@keyframes work-note-draw {
-  0% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  14% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-  18% {
-    stroke-dashoffset: 1;
-    opacity: 0;
-  }
-  24% {
-    stroke-dashoffset: 1;
-    opacity: 1;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-}
-
-@keyframes work-note-travel {
-  0% {
-    offset-distance: 100%;
-    opacity: 1;
-  }
-  14% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
-  18% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  24% {
-    offset-distance: 0%;
-    opacity: 1;
-  }
-  100% {
-    offset-distance: 100%;
-    opacity: 1;
-  }
-}
-
-@keyframes work-note-nib {
-  0% {
-    transform: rotate(-2.6deg);
-  }
-  24% {
-    transform: rotate(2deg);
-  }
-  58% {
-    transform: rotate(-1.5deg);
-  }
-  84% {
-    transform: rotate(1deg);
-  }
-  100% {
-    transform: rotate(0deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .work-note-panel {
-    transition-duration: 0.01ms !important;
-  }
-
-  .work-note-pencil__ink,
-  .work-note-pencil__travel,
-  .work-note-pencil__nib {
-    animation: none !important;
-  }
-}
-
 /* Meta badges — copied from the reference pills: 32px tall, 4px radius, a 1px
    border one step darker than the fill, a soft fill and a deep ink. The ramp is
    neutral; the year sits one step deeper so the row keeps a hierarchy. */
@@ -2191,7 +1808,7 @@ html.dark .cr-branch-svg {
 
 .work-history-heading {
   margin: 0 0 12px;
-  font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-hero-sans);
   font-size: 16px;
   font-weight: 450;
   line-height: 21px;
@@ -2213,7 +1830,7 @@ html.dark .cr-branch-svg {
   align-items: center;
   gap: 10px;
   min-height: 46px;
-  font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-hero-sans);
   font-size: 16px;
   font-weight: 450;
   line-height: 21px;
@@ -2331,8 +1948,8 @@ html.dark .cr-branch-svg {
 .work-history-expand {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 260ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
   opacity: 0;
 }
 
@@ -2346,9 +1963,18 @@ html.dark .cr-branch-svg {
   min-height: 0;
 }
 
+.work-history-expand-list-inner {
+  transform: translateY(-6px);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.work-history-expand.is-open .work-history-expand-list-inner {
+  transform: translateY(0);
+}
+
 .work-history-expand-label {
   margin: 16px 0 10px;
-  font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-hero-sans);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
@@ -2365,7 +1991,7 @@ html.dark .cr-branch-svg {
 
 .work-history-expand-item {
   margin: 0 0 8px;
-  font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-hero-sans);
   font-size: 14px;
   font-weight: 450;
   line-height: 19px;
@@ -2392,7 +2018,7 @@ html.dark .cr-branch-svg {
 .work-history-expand-tag {
   display: inline-flex;
   align-items: center;
-  font-family: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-hero-sans);
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
@@ -2422,6 +2048,11 @@ html.dark .cr-branch-svg {
     transition: opacity 160ms ease;
   }
 
+  .work-history-expand-list-inner {
+    transition-duration: 0ms;
+    transform: none;
+  }
+
   .work-history-expand-tag {
     transition-duration: 0ms;
   }
@@ -2441,326 +2072,5 @@ html.dark .cr-branch-svg {
 
   .work-history-expand-item {
     font-size: 13px;
-  }
-}
-
-
-/* GitHub activity note: contribution graph in the hero's pencil language.
-   Every timing below derives from these tokens, so the whole sequence is tuned in one place. */
-.bio-hand-note--grid {
-  --gh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Strong ease-in-out (easeInOutQuint-like) so exits accelerate like a collapse. */
-  --gh-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  /* Wait for the circled word's pencil mark to finish before revealing the graph. */
-  --gh-intent: 850ms;
-  --gh-enter-stagger: 560ms;
-  --gh-enter-dur: 520ms;
-  --gh-exit-stagger: 300ms;
-  --gh-exit-dur: 420ms;
-  --gh-exit-total: 720ms;
-
-  top: 50%;
-  left: calc(100% + 90px);
-  right: auto;
-  width: max-content;
-  max-width: none;
-  transform: translateY(-50%);
-  transform-origin: 0 50%;
-  /* Stay opaque while the cells close, then hide in the last beat. */
-  transition:
-    opacity 200ms var(--gh-ease-in-out) calc(var(--gh-exit-total) - 200ms),
-    visibility 0s linear var(--gh-exit-total);
-}
-
-.bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-  .bio-hand-note--grid {
-  transition-duration: 220ms, 0s;
-  transition-delay: var(--gh-intent), 0s;
-  transition-timing-function: var(--gh-ease-out), linear;
-}
-
-.bio-pencil-word[data-note-placement="below"] .bio-hand-note--grid {
-  top: calc(100% + 16px);
-  left: -6px;
-  right: auto;
-  transform: none;
-  transform-origin: 0 0;
-}
-
-.gh-activity {
-  display: block;
-  contain: layout style;
-}
-
-.gh-card {
-  display: block;
-  font-family: var(--font-hero-sans);
-  color: #f5f5f5;
-}
-
-/* Header and footer text leave with the cells instead of lingering after them. */
-.gh-card-head,
-.gh-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  opacity: 0;
-  transition: opacity var(--gh-exit-dur) var(--gh-ease-in-out) 60ms;
-}
-
-.bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-  :is(.gh-card-head, .gh-card-foot) {
-  opacity: 1;
-  transition-duration: 480ms;
-  transition-timing-function: var(--gh-ease-out);
-  transition-delay: calc(var(--gh-intent) + 160ms);
-}
-
-.gh-card-head {
-  margin-bottom: 12px;
-}
-
-.gh-total {
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.gh-card-body {
-  display: block;
-}
-
-.gh-grid {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: calc(100vw - 92px);
-  overflow: visible;
-}
-
-/* The pencil trace-in plays once per entrance as an animation on the highlight
-   rings only (~2 paths), so it never un-draws on exit: closing cells stay fully
-   drawn while they fold and fade. Regular cells skip stroke-dashoffset entirely —
-   repainting ~80 strokes per frame was the main cause of dropped frames. */
-@keyframes gh-cell-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-/* Cells trace in and fill from the top-left corner as one soft diagonal wave,
-   then close in reverse. Only the variables change between the two directions. */
-.gh-grid-cell,
-.gh-grid-ring {
-  /* Exit runs in five diagonal bands (wave quantized in the component) so each
-     step is readable while still overlapping the next one smoothly. */
-  --gh-delay: calc(
-    var(--gh-exit-stagger) * (1 - var(--wave-exit, var(--wave, 0)))
-  );
-  --gh-dur: var(--gh-exit-dur);
-  --gh-ease: var(--gh-ease-in-out);
-
-  opacity: 0;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  /* On exit each cell folds back toward the grid's top-left origin: --mx/--my
-     carry its distance to that corner, so the whole grid collapses as one shape.
-     transform is a composited property: the compositor handles it without
-     layout or paint. */
-  transform: translate(calc(var(--mx, 0px) * -1), calc(var(--my, 0px) * -1))
-    scale(0.9);
-  transform-box: fill-box;
-  transform-origin: center;
-  /* Exit only animates composited properties (opacity + transform);
-     the whole cell — fill and stroke — fades together via opacity. */
-  transition-property: opacity, transform;
-  transition-duration: var(--gh-dur);
-  transition-timing-function: var(--gh-ease);
-  transition-delay: var(--gh-delay);
-}
-
-.bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-  :is(.gh-grid-cell, .gh-grid-ring) {
-  --gh-delay: calc(var(--gh-intent) + var(--gh-enter-stagger) * var(--wave, 0));
-  --gh-dur: var(--gh-enter-dur);
-  --gh-ease: var(--gh-ease-out);
-
-  opacity: 1;
-  transform: none;
-}
-
-/* Only the highlight rings trace in stroke-by-stroke: two paths repainting is
-   cheap, eighty was not. */
-.bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-  .gh-grid-ring {
-  animation: gh-cell-draw var(--gh-enter-dur) var(--gh-ease-out) both;
-  animation-delay: calc(var(--gh-intent) + var(--gh-enter-stagger) * var(--wave, 0));
-}
-
-.gh-grid-row {
-  opacity: 0;
-  transition: opacity var(--gh-exit-dur) var(--gh-ease-in-out)
-    calc(var(--gh-exit-stagger) * (1 - var(--wave-exit, var(--wave, 0))));
-}
-
-/* Number badges fold with their cell: same --mx/--my vector, same timing.
-   Without the transform they used to fade in place while the square flew
-   toward the corner, which read as a stuck leftover. */
-.gh-grid-badge {
-  opacity: 0;
-  transform: translate(calc(var(--mx, 0px) * -1), calc(var(--my, 0px) * -1))
-    scale(0.9);
-  transform-box: fill-box;
-  transform-origin: center;
-  transition-property: opacity, transform;
-  transition-duration: var(--gh-exit-dur);
-  transition-timing-function: var(--gh-ease-in-out);
-  transition-delay: calc(
-    var(--gh-exit-stagger) * (1 - var(--wave-exit, var(--wave, 0)))
-  );
-}
-
-.bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-  :is(.gh-grid-badge, .gh-grid-row) {
-  opacity: 1;
-  transition-duration: 420ms;
-  transition-timing-function: var(--gh-ease-out);
-  transition-delay: calc(var(--gh-intent) + var(--gh-enter-stagger) * var(--wave, 0) + 240ms);
-}
-
-.bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-  .gh-grid-badge {
-  transform: none;
-}
-
-.gh-grid-cell {
-  stroke-width: 1;
-}
-
-/* Level 0 is a plain black cell; 1–4 are tinted, outlined blues. */
-.gh-grid-cell[data-level="0"] {
-  fill: #000;
-  stroke: rgba(255, 255, 255, 0.09);
-}
-.gh-grid-cell[data-level="1"] {
-  fill: rgba(37, 70, 160, 0.4);
-  stroke: #2b4a9e;
-}
-.gh-grid-cell[data-level="2"] {
-  fill: rgba(37, 99, 235, 0.38);
-  stroke: #2f6fdf;
-}
-.gh-grid-cell[data-level="3"] {
-  fill: rgba(59, 130, 246, 0.4);
-  stroke: #3b82f6;
-}
-.gh-grid-cell[data-level="4"] {
-  fill: rgba(96, 165, 250, 0.45);
-  stroke: #7ab8ff;
-}
-
-.gh-grid-ring {
-  fill: none;
-  stroke: rgba(245, 245, 245, 0.85);
-  stroke-width: 1.4;
-}
-
-.gh-grid-badge {
-  fill: #f5f5f5;
-  font-family: var(--font-hero-sans);
-  font-size: 8.5px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.gh-grid-row {
-  fill: rgba(245, 245, 245, 0.4);
-  font-family: var(--font-hero-sans);
-  font-size: 9px;
-}
-
-.gh-card-foot {
-  margin-top: 12px;
-  font-size: 9.5px;
-  color: #f5f5f57a;
-}
-
-.gh-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.gh-legend-cell {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2.5px;
-  border: 1px solid transparent;
-}
-
-.gh-legend-cell[data-level="0"] {
-  background: #000;
-  border-color: rgba(255, 255, 255, 0.14);
-}
-.gh-legend-cell[data-level="1"] {
-  background: rgba(37, 70, 160, 0.4);
-  border-color: #2b4a9e;
-}
-.gh-legend-cell[data-level="2"] {
-  background: rgba(37, 99, 235, 0.38);
-  border-color: #2f6fdf;
-}
-.gh-legend-cell[data-level="3"] {
-  background: rgba(59, 130, 246, 0.4);
-  border-color: #3b82f6;
-}
-.gh-legend-cell[data-level="4"] {
-  background: rgba(96, 165, 250, 0.45);
-  border-color: #7ab8ff;
-}
-
-@media (max-width: 767px) {
-  .bio-hand-note--grid {
-    top: calc(100% + 14px);
-    left: -6px;
-    transform: none;
-    transform-origin: 0 0;
-    scale: 0.85;
-  }
-
-  .gh-total {
-    font-size: 11.5px;
-  }
-}
-
-/* Reduced motion: a short cross-fade, no tracing, no travel, no stagger. */
-@media (prefers-reduced-motion: reduce) {
-  .bio-hand-note--grid {
-    --gh-intent: 0ms;
-    --gh-enter-stagger: 0ms;
-    --gh-enter-dur: 160ms;
-    --gh-exit-stagger: 0ms;
-    --gh-exit-dur: 160ms;
-    --gh-exit-total: 160ms;
-  }
-
-  .bio-pencil-word:is(:hover:not(.touch-managed), :focus-visible, .is-active)
-    :is(.gh-grid-cell, .gh-grid-ring) {
-    animation: none;
-  }
-
-  .gh-grid-cell,
-  .gh-grid-ring,
-  .gh-grid-badge {
-    stroke-dashoffset: 0;
-    transform: none;
   }
 }

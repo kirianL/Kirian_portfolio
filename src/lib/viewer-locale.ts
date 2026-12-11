@@ -1,36 +1,8 @@
 /**
- * Viewer locale, timezone & Hispanic country detection helper.
+ * Viewer locale and timezone helper.
  * Used across CentralHero (visitor flag, time difference) and
- * SelectedWorkCarousel (automatic ES/EN screenshot selection).
+ * ExperimentsPage (Costa Rica time state).
  */
-
-// Simulated viewer timezone for testing (e.g. "Europe/Madrid", "America/New_York", or null for real browser timezone).
-// You can also override dynamically in the browser via query param ?tz=Europe/Madrid or ?tz=America/New_York
-export const SIMULATED_VIEWER_TIMEZONE: string | null = null;
-
-export const HISPANIC_COUNTRY_CODES = new Set([
-  "ES", // Spain
-  "CR", // Costa Rica
-  "MX", // Mexico
-  "CO", // Colombia
-  "AR", // Argentina
-  "CL", // Chile
-  "PE", // Peru
-  "VE", // Venezuela
-  "EC", // Ecuador
-  "GT", // Guatemala
-  "CU", // Cuba
-  "BO", // Bolivia
-  "DO", // Dominican Republic
-  "HN", // Honduras
-  "PY", // Paraguay
-  "SV", // El Salvador
-  "NI", // Nicaragua
-  "PA", // Panama
-  "UY", // Uruguay
-  "PR", // Puerto Rico
-  "GQ", // Equatorial Guinea
-]);
 
 export const TIMEZONE_TO_COUNTRY: Record<string, string> = {
   // United States & Canada
@@ -108,8 +80,8 @@ export const TIMEZONE_TO_COUNTRY: Record<string, string> = {
 };
 
 /**
- * Returns the effective viewer timezone, respecting query param ?tz=,
- * fallback SIMULATED_VIEWER_TIMEZONE, and finally browser Intl timezone.
+ * Returns the effective viewer timezone, respecting query param ?tz=
+ * and falling back to the browser Intl timezone.
  */
 export function getViewerTimeZone(): string {
   if (typeof window !== "undefined") {
@@ -117,16 +89,19 @@ export function getViewerTimeZone(): string {
       const urlParams = new URLSearchParams(window.location.search);
       const tzParam = urlParams.get("tz");
       if (tzParam) return tzParam;
-    } catch {}
-  }
-
-  if (SIMULATED_VIEWER_TIMEZONE) {
-    return SIMULATED_VIEWER_TIMEZONE;
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        console.warn("[viewer-locale] failed to read tz query param", err);
+      }
+    }
   }
 
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.warn("[viewer-locale] failed to resolve Intl timezone", err);
+    }
     return "UTC";
   }
 }
@@ -146,26 +121,45 @@ export function getCountryCodeFromTimeZone(tz: string): string | null {
   return null;
 }
 
-/**
- * Checks whether the visitor is likely in a Hispanic country
- * (via resolved country code or Spanish browser language as fallback).
- */
-export function isHispanicVisitor(): boolean {
-  if (typeof window === "undefined") return false;
+export function getZonedWallClockMs(date: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
 
-  const tz = getViewerTimeZone();
-  const country = getCountryCodeFromTimeZone(tz);
-  if (country && HISPANIC_COUNTRY_CODES.has(country)) {
-    return true;
-  }
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const hour = map.hour === "24" ? 0 : Number(map.hour);
+  return Date.UTC(
+    Number(map.year),
+    Number(map.month) - 1,
+    Number(map.day),
+    hour,
+    Number(map.minute),
+  );
+}
 
-  // Fallback to browser primary language if country could not be matched
-  try {
-    const navLang = navigator.language || (navigator as any).userLanguage || "";
-    if (navLang.toLowerCase().startsWith("es")) {
-      return true;
-    }
-  } catch {}
+export interface ZonedTime {
+  hour: number;
+  minute: number;
+  label: string;
+}
 
-  return false;
+export function getTimeInZone(date: Date, timeZone: string): ZonedTime {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  const hour = Number(map.hour === "24" ? 0 : map.hour);
+  const minute = Number(map.minute ?? "0");
+  const label = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  return { hour, minute, label };
 }

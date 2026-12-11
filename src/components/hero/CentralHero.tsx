@@ -2,59 +2,28 @@ import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import superMarioStrikersLogo from "@/assets/games/super-mario-strikers.webp";
-// Import only the flags we actually use - the barrel import pulls every flag
-// into the bundle and fails to resolve in clean CI installs.
-import AR from "country-flag-icons/react/3x2/AR";
-import AU from "country-flag-icons/react/3x2/AU";
-import BE from "country-flag-icons/react/3x2/BE";
-import BO from "country-flag-icons/react/3x2/BO";
-import BR from "country-flag-icons/react/3x2/BR";
-import CA from "country-flag-icons/react/3x2/CA";
-import CH from "country-flag-icons/react/3x2/CH";
-import CL from "country-flag-icons/react/3x2/CL";
-import CN from "country-flag-icons/react/3x2/CN";
-import CO from "country-flag-icons/react/3x2/CO";
-import CR from "country-flag-icons/react/3x2/CR";
-import DE from "country-flag-icons/react/3x2/DE";
-import DK from "country-flag-icons/react/3x2/DK";
-import DO from "country-flag-icons/react/3x2/DO";
-import EC from "country-flag-icons/react/3x2/EC";
-import ES from "country-flag-icons/react/3x2/ES";
-import FR from "country-flag-icons/react/3x2/FR";
-import GB from "country-flag-icons/react/3x2/GB";
-import GT from "country-flag-icons/react/3x2/GT";
-import HN from "country-flag-icons/react/3x2/HN";
-import IE from "country-flag-icons/react/3x2/IE";
-import IN from "country-flag-icons/react/3x2/IN";
-import IT from "country-flag-icons/react/3x2/IT";
-import JP from "country-flag-icons/react/3x2/JP";
-import KR from "country-flag-icons/react/3x2/KR";
-import MX from "country-flag-icons/react/3x2/MX";
-import NI from "country-flag-icons/react/3x2/NI";
-import NL from "country-flag-icons/react/3x2/NL";
-import NO from "country-flag-icons/react/3x2/NO";
-import NZ from "country-flag-icons/react/3x2/NZ";
-import PA from "country-flag-icons/react/3x2/PA";
-import PE from "country-flag-icons/react/3x2/PE";
-import PL from "country-flag-icons/react/3x2/PL";
-import PT from "country-flag-icons/react/3x2/PT";
-import PY from "country-flag-icons/react/3x2/PY";
-import SE from "country-flag-icons/react/3x2/SE";
-import SG from "country-flag-icons/react/3x2/SG";
-import SV from "country-flag-icons/react/3x2/SV";
-import US from "country-flag-icons/react/3x2/US";
-import UY from "country-flag-icons/react/3x2/UY";
-import VE from "country-flag-icons/react/3x2/VE";
 import PillButton from "@/components/ui/PillButton";
 import RotatingContact from "@/components/hero/RotatingContact";
 import RoleTicker from "@/components/hero/RoleTicker";
-import GitHubActivityNote from "@/components/hero/GitHubActivityNote";
+import {
+  flagAssetUrl,
+  isSupportedCountryFlag,
+  normalizeCountryCode,
+} from "@/lib/countryFlags";
+
+const GitHubActivityNote = React.lazy(
+  () => import("@/components/hero/GitHubActivityNote"),
+);
 import LifePhotosNote from "@/components/hero/LifePhotosNote";
 import ULatinaNote from "@/components/hero/ULatinaNote";
-import { getViewerTimeZone, getCountryCodeFromTimeZone } from "@/lib/viewer-locale";
+import {
+  getViewerTimeZone,
+  getCountryCodeFromTimeZone,
+  getZonedWallClockMs,
+} from "@/lib/viewer-locale";
+import ArrowUpRightIcon from "@/components/ui/ArrowUpRightIcon";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playPencilStroke, stopPencilStroke } from "@/lib/sound";
-import { isReturningFlight } from "@/lib/viewTransition";
 
 function getPencilStrokeDurationMs(mark?: string): number {
   if (mark === "underline") return 230;
@@ -101,35 +70,34 @@ export interface CentralHeroProps {
   onCopyEmail: (email: string) => Promise<boolean> | void;
 }
 
-type FlagSvgComponent = React.ComponentType<
-  React.SVGProps<SVGSVGElement> & { title?: string }
->;
+function LazyFlag({
+  code,
+  className,
+  title,
+}: {
+  code: string | null | undefined;
+  className?: string;
+  title?: string;
+}) {
+  const upper = normalizeCountryCode(code);
+  const [failedCode, setFailedCode] = React.useState<string | null>(null);
 
-const FLAG_COMPONENTS: Record<string, FlagSvgComponent> = {
-  AR, AU, BE, BO, BR, CA, CH, CL, CN, CO, CR, DE, DK, DO, EC, ES,
-  FR, GB, GT, HN, IE, IN, IT, JP, KR, MX, NI, NL, NO, NZ, PA, PE,
-  PL, PT, PY, SE, SG, SV, US, UY, VE,
-};
+  if (!upper || !isSupportedCountryFlag(upper)) return null;
 
-function getZonedWallClockMs(date: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
+  if (failedCode === upper) {
+    return <span aria-hidden="true" className={className} />;
+  }
 
-  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  const hour = map.hour === "24" ? 0 : Number(map.hour);
-  return Date.UTC(
-    Number(map.year),
-    Number(map.month) - 1,
-    Number(map.day),
-    hour,
-    Number(map.minute),
+  return (
+    <img
+      src={flagAssetUrl(upper)}
+      alt=""
+      title={title}
+      aria-hidden="true"
+      draggable={false}
+      onError={() => setFailedCode(upper)}
+      className={className}
+    />
   );
 }
 
@@ -150,13 +118,25 @@ function formatViewerOffsetText(diffMinutes: number, lang: "EN" | "ES"): string 
   return lang === "ES" ? `está ${amount} atrás` : `is ${amount} behind`;
 }
 
-/** Compact duration for a Discord activity (e.g. "1h 42m"). */
-function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) ms = 0;
-  const totalMin = Math.floor(ms / 60000);
-  const hours = Math.floor(totalMin / 60);
-  const mins = totalMin % 60;
-  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+interface LanyardActivity {
+  type?: number;
+  name?: string;
+  timestamps?: { start?: number };
+}
+
+interface LanyardData {
+  activities?: LanyardActivity[];
+}
+
+interface LanyardResponse {
+  success?: boolean;
+  data?: LanyardData;
+}
+
+declare global {
+  interface Window {
+    __lastLanyardData?: LanyardData;
+  }
 }
 
 // Real game logo SVG path data (Simple Icons), keyed by normalized game name.
@@ -314,13 +294,21 @@ function getCostaRicaTimeInfo(lang: "EN" | "ES"): CostaRicaTimeInfo {
   }
 }
 
-interface PencilWordHandlers {
-  activeId: string | null;
-  leavingId: string | null;
-  scopeRef: React.RefObject<HTMLDivElement | null>;
-  onActivate: (id: string, wordEl: HTMLElement, clientX?: number, clientY?: number) => void;
-  onMove: (wordEl: HTMLElement, clientX: number, clientY: number) => void;
-  onDeactivate: (id: string) => void;
+/**
+ * Placeholder shown until the Costa Rica note is activated. Building several
+ * `Intl.DateTimeFormat` instances on mount is measurably expensive on
+ * Android, and the note is invisible until hover/focus recomputes the real
+ * values (see onActivate). The strings below only ever render inside that
+ * closed note, so the cheap stand-in is never perceivable.
+ */
+function cheapCrTimeInfo(lang: "EN" | "ES"): CostaRicaTimeInfo {
+  return {
+    dateLine: "",
+    timeLine: lang === "ES" ? "Hora actual (UTC-6)" : "Local time (UTC-6)",
+    offsetText: "",
+    countryCode: null,
+    statusLine: "",
+  };
 }
 
 function positionHandNote(
@@ -465,9 +453,14 @@ function CircleMarkSvg() {
   );
 }
 
-function getPencilWordClasses(id: string, handlers: PencilWordHandlers, base: string) {
-  const isActive = handlers.activeId === id;
-  const isLeaving = handlers.leavingId === id;
+function getPencilWordClasses(
+  id: string,
+  activeId: string | null,
+  leavingId: string | null,
+  base: string,
+) {
+  const isActive = activeId === id;
+  const isLeaving = leavingId === id;
   return `bio-pencil-word ${base}${isActive ? " is-active" : ""}${
     isLeaving ? " is-leaving" : ""
   }`;
@@ -488,8 +481,6 @@ function BioLine({ text }: { text: string }) {
   });
   return <p ref={ref}>{text}</p>;
 }
-
-let heroRevealedOnce = false;
 
 export default function CentralHero({
   lang,
@@ -521,25 +512,45 @@ export default function CentralHero({
   const seeMoreLabel = lang === "ES" ? "ver más" : "see more";
   const seeLessLabel = lang === "ES" ? "ver menos" : "see less";
 
-  const [crTimeInfo, setCrTimeInfo] = useState(() => getCostaRicaTimeInfo(lang));
+  const [crTimeInfoState, setCrTimeInfoState] = useState(() => ({
+    lang,
+    info: cheapCrTimeInfo(lang),
+  }));
+  if (crTimeInfoState.lang !== lang) {
+    setCrTimeInfoState({ lang, info: cheapCrTimeInfo(lang) });
+  }
+  const crTimeInfo = crTimeInfoState.info;
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [prevActiveId, setPrevActiveId] = useState<string | null>(null);
   const [leavingId, setLeavingId] = useState<string | null>(null);
   // Discord/Lanyard gaming presence shown inside the Costa Rica note.
   const [gamingName, setGamingName] = useState<string | null>(null);
-  const [gamingStart, setGamingStart] = useState<number | null>(null);
+  if (prevActiveId !== activeId) {
+    setPrevActiveId(activeId);
+    if (activeId !== "costa-rica") setGamingName(null);
+  }
   // Real game logo SVG path data (from Simple Icons), keyed by lowercased game name.
-  const [gameIconPath, setGameIconPath] = useState<string | null>(null);
-  const [gameIconViewBox, setGameIconViewBox] = useState("0 0 24 24");
-  const [gameIconBg, setGameIconBg] = useState<string | null>(null);
-  const [gameIconColor, setGameIconColor] = useState("#ff4655");
+  const [fetchedGameIcon, setFetchedGameIcon] = useState<{
+    name: string | null;
+    path: string | null;
+  }>({ name: null, path: null });
+  const staticGameIconPath = getGameIconPath(gamingName);
+  const gameIconPath =
+    gamingName && fetchedGameIcon.name === gamingName
+      ? fetchedGameIcon.path
+      : staticGameIconPath;
+  const gameIconViewBox =
+    normalizeGameName(gamingName ?? "") === "valorant"
+      ? VALORANT_ICON.viewBox
+      : "0 0 24 24";
+  const gameIconTheme = getGameIconTheme(gamingName);
+  const gameIconBg = gameIconTheme.bg;
+  const gameIconColor = gameIconTheme.color;
   const [bioOpen, setBioOpen] = useState(false);
+  const [hasOpenedGithub, setHasOpenedGithub] = useState(false);
 
   // Same choreography as Labs: the entrance always plays on every visit,
   // on every device, so Home feels consistent with the rest of the site.
-  const skipReveal = React.useMemo(() => false, []);
-  React.useEffect(() => {
-    heroRevealedOnce = true;
-  }, []);
 
   // Entry choreography: the name and the opening bio line are split into the
   // lines the browser painted; everything interactive rises as a block. The
@@ -551,7 +562,6 @@ export default function CentralHero({
     delay: 40,
     stagger: 55,
     duration: 760,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   // The opening line ends in the company link, and kugiri restores a block by
@@ -561,35 +571,30 @@ export default function CentralHero({
     delay: 330,
     distance: 12,
     duration: 720,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const pronunciationRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 200,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const tickerRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 240,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const basedInRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 280,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const seeMoreRef = useRiseIn<HTMLButtonElement>({
     start: "now",
     delay: 390,
     distance: 8,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   // The first expanded line owns the Universidad Latina pencil word, so it
@@ -598,28 +603,24 @@ export default function CentralHero({
     start: "view",
     distance: 10,
     duration: 700,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const lifeRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 430,
     distance: 10,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const githubRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 470,
     distance: 10,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const contactRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 510,
     distance: 10,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
   const ctaRef = useRiseIn<HTMLElement>({
@@ -628,7 +629,6 @@ export default function CentralHero({
     distance: 12,
     selector: "a",
     stagger: 70,
-    disabled: skipReveal,
     bypassSessionGate: true,
   });
 
@@ -639,14 +639,9 @@ export default function CentralHero({
   const moveRafRef = useRef(0);
 
   useEffect(() => {
-    setCrTimeInfo(getCostaRicaTimeInfo(lang));
-  }, [lang]);
-
-  useEffect(() => {
     if (activeId !== "costa-rica") return;
-    setCrTimeInfo(getCostaRicaTimeInfo(lang));
     const interval = window.setInterval(() => {
-      setCrTimeInfo(getCostaRicaTimeInfo(lang));
+      setCrTimeInfoState({ lang, info: getCostaRicaTimeInfo(lang) });
     }, 10000);
     return () => window.clearInterval(interval);
   }, [activeId, lang]);
@@ -654,43 +649,35 @@ export default function CentralHero({
   // Detect an active game via Discord/Lanyard while the Costa Rica note is open.
   useEffect(() => {
     if (activeId !== "costa-rica") {
-      setGamingName(null);
-      setGamingStart(null);
       return;
     }
     const DISCORD_USER_ID = "609201692935847978";
     let cancelled = false;
-    const apply = (data: any) => {
+    const apply = (data: LanyardData | undefined) => {
       if (cancelled) return;
       const game = (data?.activities ?? []).find(
-        (a: any) =>
-          (a?.type === 0 || a?.type === 5) &&
-          typeof a?.name === "string" &&
+        (a) =>
+          (a.type === 0 || a.type === 5) &&
+          typeof a.name === "string" &&
           a.name.length > 0 &&
           a.name !== "Spotify",
       );
-      if (game) {
+      if (game && typeof game.name === "string") {
         setGamingName(game.name);
-        setGamingStart(
-          typeof game?.timestamps?.start === "number"
-            ? game.timestamps.start
-            : null,
-        );
       } else {
         setGamingName(null);
-        setGamingStart(null);
       }
     };
 
     const load = async () => {
       try {
-        const cached = (window as any).__lastLanyardData;
+        const cached = window.__lastLanyardData;
         if (cached) apply(cached);
         const res = await fetch(
           `https://api.lanyard.rest/v1/users/${DISCORD_USER_ID}`,
           { cache: "no-store" },
         );
-        const json = await res.json();
+        const json = (await res.json()) as LanyardResponse;
         if (json?.success) apply(json.data);
       } catch {
         /* keep previous state */
@@ -709,15 +696,6 @@ export default function CentralHero({
   useEffect(() => {
     let cancelled = false;
     const staticPath = getGameIconPath(gamingName);
-    setGameIconPath(staticPath);
-    setGameIconViewBox(
-      normalizeGameName(gamingName ?? "") === "valorant"
-        ? VALORANT_ICON.viewBox
-        : "0 0 24 24",
-    );
-    const theme = getGameIconTheme(gamingName);
-    setGameIconBg(theme.bg);
-    setGameIconColor(theme.color);
     if (!gamingName || staticPath) return;
     const slug = gamingName.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
     if (!slug) return;
@@ -725,10 +703,14 @@ export default function CentralHero({
       .then((r) => (r.ok ? r.text() : null))
       .then((svg) => {
         if (cancelled || !svg) return;
-        const m = svg.match(/<path[^>]*\\sd="([^"]+)"/);
-        if (m) setGameIconPath(m[1]);
+        const m = svg.match(/<path[^>]*\sd="([^"]+)"/);
+        if (m) setFetchedGameIcon({ name: gamingName, path: m[1] ?? null });
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (import.meta.env.DEV) {
+          console.warn("[CentralHero] failed to fetch Simple Icons glyph", err);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -770,7 +752,10 @@ export default function CentralHero({
         });
       }
       if (id === "costa-rica") {
-        setCrTimeInfo(getCostaRicaTimeInfo(lang));
+        setCrTimeInfoState({ lang, info: getCostaRicaTimeInfo(lang) });
+      }
+      if (id === "github") {
+        setHasOpenedGithub(true);
       }
       positionHandNote(
         wordEl,
@@ -820,15 +805,6 @@ export default function CentralHero({
     });
   }, []);
 
-  const handlers: PencilWordHandlers = {
-    activeId,
-    leavingId,
-    scopeRef,
-    onActivate,
-    onMove,
-    onDeactivate,
-  };
-
   return (
     <>
     <div
@@ -858,14 +834,15 @@ export default function CentralHero({
 
         <p ref={basedInRef} className="mt-2 inline-flex items-center gap-1.5 font-hero-sans text-[13.5px] font-normal leading-normal tracking-normal text-[#f5f5f59e]">
           <span>{basedInPrefix}</span>
-          <CR
+          <LazyFlag
+            code="CR"
             title="Costa Rica"
-            aria-hidden="true"
             className="inline-block w-[15px] h-[10px] rounded-[2px] shrink-0 shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
           />
           <span
             tabIndex={0}
             data-mark="circle"
+            aria-describedby="hero-costa-rica-desc"
             onPointerEnter={(e) => {
               if (e.pointerType === "touch") return;
               e.currentTarget.classList.remove("touch-managed");
@@ -899,7 +876,8 @@ export default function CentralHero({
             onBlur={() => onDeactivate("costa-rica")}
             className={getPencilWordClasses(
               "costa-rica",
-              handlers,
+              activeId,
+              leavingId,
               "!cursor-help text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200",
             )}
           >
@@ -912,12 +890,11 @@ export default function CentralHero({
               <span className="tabular-nums">{crTimeInfo.timeLine}</span>
               {crTimeInfo.offsetText && (
                 <span className="inline-flex items-center gap-1.5">
-                  {crTimeInfo.countryCode && FLAG_COMPONENTS[crTimeInfo.countryCode] ? (
-                    React.createElement(FLAG_COMPONENTS[crTimeInfo.countryCode], {
-                      className:
-                        "inline-block w-[16px] h-[11px] rounded-[2px] shrink-0 shadow-[0_0_0_1px_rgba(255,255,255,0.15)]",
-                      "aria-hidden": true,
-                    })
+                  {crTimeInfo.countryCode && isSupportedCountryFlag(crTimeInfo.countryCode) ? (
+                    <LazyFlag
+                      code={crTimeInfo.countryCode}
+                      className="inline-block w-[16px] h-[11px] rounded-[2px] shrink-0 shadow-[0_0_0_1px_rgba(255,255,255,0.15)]"
+                    />
                   ) : null}
                   <span className="tabular-nums">{crTimeInfo.offsetText}</span>
                 </span>
@@ -962,6 +939,11 @@ export default function CentralHero({
               )}
             </span>
           </span>
+          <span id="hero-costa-rica-desc" className="sr-only">
+            {lang === "ES"
+              ? "Nota: muestra la hora actual en Costa Rica y la actividad de Kirian ahora mismo."
+              : "Note: shows the current time in Costa Rica and what Kirian is doing right now."}
+          </span>
         </p>
       </div>
 
@@ -973,7 +955,7 @@ export default function CentralHero({
             href={companyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#00a2f4] hover:text-[#38bdf8] hover:underline underline-offset-4 transition-colors duration-200"
+            className="text-[#00a2f4] hover:text-[#38bdf8] underline decoration-[#00a2f4]/45 hover:decoration-[#38bdf8] underline-offset-4 transition-colors duration-200"
           >
             @{companyName}
           </a>
@@ -1013,6 +995,7 @@ export default function CentralHero({
             role="region"
             aria-labelledby="bio-acc-toggle"
             aria-hidden={!bioOpen}
+            inert={!bioOpen}
           >
             <div className="bio-acc-panel-inner">
               <div className="bio-acc-lines flex flex-col gap-2.5">
@@ -1029,6 +1012,7 @@ export default function CentralHero({
                         tabIndex={0}
                         data-mark="circle"
                         data-traced-note="ulatina"
+                        aria-describedby="hero-ulatina-desc"
                         onPointerEnter={(e) => {
                           if (e.pointerType === "touch") return;
                           e.currentTarget.classList.remove("touch-managed");
@@ -1062,12 +1046,18 @@ export default function CentralHero({
                         onBlur={() => onDeactivate("ulatina")}
                         className={getPencilWordClasses(
                           "ulatina",
-                          handlers,
+                          activeId,
+                          leavingId,
                           "!cursor-help text-[#f5f5f59e] hover:text-[#f5f5f5] transition-colors duration-200",
                         )}
                       >
                         {ulatinaWord}
                         <CircleMarkSvg />
+                      </span>
+                      <span id="hero-ulatina-desc" className="sr-only">
+                        {lang === "ES"
+                          ? "Nota: Top 120 en Latinoamérica según QS World University Rankings."
+                          : "Note: Top 120 in Latin America per QS World University Rankings."}
                       </span>
                       {after}
                     </p>
@@ -1083,6 +1073,7 @@ export default function CentralHero({
           <span
             tabIndex={0}
             data-mark="circle"
+            aria-describedby="hero-life-desc"
             onPointerEnter={(e) => {
               if (e.pointerType === "touch") return;
               e.currentTarget.classList.remove("touch-managed");
@@ -1116,7 +1107,8 @@ export default function CentralHero({
             onBlur={() => onDeactivate("life")}
             className={getPencilWordClasses(
               "life",
-              handlers,
+              activeId,
+              leavingId,
               "!cursor-help text-[#d1c5ad] hover:text-[#ede3ce] transition-colors duration-200",
             )}
           >
@@ -1130,6 +1122,11 @@ export default function CentralHero({
               <LifePhotosNote active={activeId === "life"} />
             </span>
           </span>
+          <span id="hero-life-desc" className="sr-only">
+            {lang === "ES"
+              ? "Nota: tira de fotos de la vida fuera del código."
+              : "Note: photo strip from life outside of code."}
+          </span>
           {lifeLine.after}
         </p>
 
@@ -1140,6 +1137,7 @@ export default function CentralHero({
             target="_blank"
             rel="noopener noreferrer"
             data-mark="circle"
+            aria-describedby="hero-github-desc"
             onPointerEnter={(e) => {
               if (e.pointerType === "touch") return;
               e.currentTarget.classList.remove("touch-managed");
@@ -1168,7 +1166,8 @@ export default function CentralHero({
             onBlur={() => onDeactivate("github")}
             className={getPencilWordClasses(
               "github",
-              handlers,
+              activeId,
+              leavingId,
               "text-[#d1c5ad] hover:text-[#ede3ce] transition-colors duration-200",
             )}
           >
@@ -1179,9 +1178,18 @@ export default function CentralHero({
               data-note="grid"
               aria-hidden="true"
             >
-              <GitHubActivityNote lang={lang} active={activeId === "github"} />
+              {hasOpenedGithub ? (
+                <React.Suspense fallback={null}>
+                  <GitHubActivityNote lang={lang} active={activeId === "github"} />
+                </React.Suspense>
+              ) : null}
             </span>
           </a>
+          <span id="hero-github-desc" className="sr-only">
+            {lang === "ES"
+              ? "Nota: muestra la actividad reciente de contribuciones en GitHub."
+              : "Note: shows recent GitHub contribution activity."}
+          </span>
           {githubLine.after}
         </p>
 
@@ -1203,18 +1211,10 @@ export default function CentralHero({
       <nav ref={ctaRef} aria-label={navLabel} className="flex flex-wrap items-center gap-2.5 mt-6 sm:mt-7">
         <PillButton variant="primary-light" href={ctaPrimaryHref}>
           <span>{ctaPrimaryLabel}</span>
-          <svg
+          <ArrowUpRightIcon
             className="w-3.5 h-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[2px] group-hover:-translate-y-[2px] shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
             strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M7 17L17 7M7 7h10v10" />
-          </svg>
+          />
         </PillButton>
 
         <PillButton variant="secondary-dark" href={ctaSecondaryHref}>

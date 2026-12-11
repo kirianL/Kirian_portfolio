@@ -40,7 +40,5 @@ Content-Signal: search=yes, ai-input=yes, ai-train=yes
 # LLM overview:  https://kirian.dev/llms.txt
 # Full profile:  https://kirian.dev/llms-full.txt
 # Agent guide:   https://kirian.dev/.well-known/agent-instructions
-# Markdown:      send `Accept: text/markdown` to /, /about, /projects, /blog, /contact
-# Blog Markdown: https://kirian.dev/blog/digitalizing-a-cultural-identity.md
 
-Sitemap: https://kirian.dev/sitemap-index.xml
+Sitemap: https://kirian.dev/sitemap.xml

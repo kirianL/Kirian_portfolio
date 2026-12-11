@@ -12,84 +12,14 @@ import {
   isPendingSharedCard,
 } from "@/lib/viewTransition";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
-import { getWorkSections } from "@/data/workSections";
+import { WORK_ITEMS, type SelectedWorkItem } from "@/data/workItems";
+import ArrowUpRightIcon from "@/components/ui/ArrowUpRightIcon";
 import { useTrajectoryPrefetch } from "@/lib/prefetch";
 import MetaBadges from "@/components/work/MetaBadges";
 
 // The track offset survives a client-side navigation, so a card that was
 // clicked while the carousel was scrolled comes back to the same spot.
 const carouselOffsets: Record<string, number> = {};
-
-export interface SelectedWorkItem {
-  id: string;
-  title: string;
-  titleEs: string;
-  role: string;
-  roleEs: string;
-  year: string;
-  imageEn: string;
-  imageEs: string;
-  href?: string;
-  soon?: boolean;
-}
-
-export const WORK_ITEMS: SelectedWorkItem[] = [
-  {
-    id: "koragrid",
-    title: "KoraGrid — Real-time Energy Telemetry & ESG Control",
-    titleEs: "KoraGrid — Telemetría energética y control ESG",
-    role: "Design & Full-Stack Engineering",
-    roleEs: "Diseño e Ingeniería Full-Stack",
-    year: "2026",
-    imageEn: "/work/koragrid-en.webp",
-    imageEs: "/work/koragrid-es.webp",
-    href: "https://kora-grid-website.vercel.app/",
-  },
-  {
-    id: "customerup",
-    title: "Customerup — First-Party Data Platform in Costa Rica",
-    titleEs: "Customerup — Plataforma de datos de primera mano",
-    role: "Design & Frontend Engineering",
-    roleEs: "Diseño e Ingeniería Frontend",
-    year: "2026",
-    imageEn: "/work/customerup-en.webp",
-    imageEs: "/work/customerup-es.webp",
-    href: "https://data-website-sandy.vercel.app/",
-  },
-  {
-    id: "kora-finance",
-    title: "Kora — Multi-Bank Treasury, Colones & SINPE",
-    titleEs: "Kora — Tesorería multibanco, colones y SINPE",
-    role: "Product Design & Engineering",
-    roleEs: "Diseño de Producto e Ingeniería",
-    year: "2026",
-    imageEn: "/work/kora-finance-en.webp",
-    imageEs: "/work/kora-finance-es.webp",
-    href: "https://financewebsite-three.vercel.app/",
-  },
-  {
-    id: "alder-psicologia",
-    title: "Alder Psicología — Clinical Care in Costa Rica",
-    titleEs: "Alder Psicología — Atención clínica en Costa Rica",
-    role: "Design & Web Engineering",
-    roleEs: "Diseño e Ingeniería Web",
-    year: "2026",
-    imageEn: "/work/alder-psicologia-en.webp",
-    imageEs: "/work/alder-psicologia-es.webp",
-    href: "https://psychologywebsite.vercel.app/",
-  },
-  {
-    id: "mp-legal",
-    title: "M&P — Méndez & Palacios Private Advisory",
-    titleEs: "M&P — Méndez & Palacios Asesoría Privada",
-    role: "Design & Web Engineering",
-    roleEs: "Diseño e Ingeniería Web",
-    year: "2026",
-    imageEn: "/work/mp-legal-en.webp",
-    imageEs: "/work/mp-legal-es.webp",
-    href: "https://legalwebsite-69vd.vercel.app/",
-  },
-];
 
 interface WorkCardProps {
   item: SelectedWorkItem;
@@ -124,21 +54,19 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
   const trajectory = useTrajectoryPrefetch<HTMLElement>(
     () => {
       warmImage(coverSrc, "high");
-      const firstSection = getWorkSections(item.id)[1];
-      if (firstSection) {
-        warmImage(
-          showSpanishWork ? firstSection.imageEs : firstSection.imageEn,
-          "low",
-        );
-      }
+      warmImage(
+        showSpanishWork ? item.firstSectionImageEs : item.firstSectionImageEn,
+        "low",
+      );
     },
     { enabled: true },
   );
 
+  const trajectoryRefCallback = trajectory.ref;
   const mergedRef = React.useCallback((node: HTMLElement | null) => {
     riseRef.current = node;
-    trajectory.ref(node);
-  }, [trajectory.ref]);
+    trajectoryRefCallback(node);
+  }, [riseRef, trajectoryRefCallback]);
 
   const cardInner = (
     <>
@@ -162,17 +90,7 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
             <span className="font-hero-sans text-[12px] font-medium tracking-[-0.01em]">
               {isEs ? "Ver página" : "View site"}
             </span>
-            <svg
-              className="h-3.5 w-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M7 17L17 7M7 7h10v10" />
-            </svg>
+            <ArrowUpRightIcon className="h-3.5 w-3.5" strokeWidth="2" />
           </span>
         </div>
       </div>
@@ -183,7 +101,7 @@ function WorkCard({ item, isEs, showSpanishWork, index, onOpen }: WorkCardProps)
             {title}
           </h3>
           {item.soon && (
-            <span className="font-hero-sans text-[12px] text-[#f5f5f55c] shrink-0">
+            <span className="font-hero-sans text-[12px] text-[#f5f5f58f] shrink-0">
               - {isEs ? "pronto" : "soon"}
             </span>
           )}
@@ -326,12 +244,12 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
   const saveFrameRef = useRef(0);
 
   const handleTrackScroll = useCallback(() => {
-    updateScrollButtons();
     const el = trackRef.current;
     if (!el) return;
     cancelAnimationFrame(saveFrameRef.current);
     saveFrameRef.current = requestAnimationFrame(() => {
       carouselOffsets[lang] = el.scrollLeft;
+      updateScrollButtons();
     });
   }, [lang, updateScrollButtons]);
 
@@ -372,7 +290,9 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
         // outside the track and its click stays suppressed.
         try {
           el.setPointerCapture(e.pointerId);
-        } catch {}
+        } catch {
+          /* pointer capture unsupported */
+        }
       }
       el.scrollLeft = dragStateRef.current.scrollLeft - dx;
     }
@@ -384,7 +304,9 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
     setIsDragging(false);
     try {
       trackRef.current?.releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      /* pointer release unsupported */
+    }
   };
 
   const handleCardClick = (e: React.MouseEvent, to: string) => {
@@ -473,7 +395,7 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
 
       {/* Bottom Drag Indicator + Prev/Next Controls */}
       <div className="work-col-header mx-auto px-6 sm:px-0 mt-5 flex items-center gap-4">
-        <span className="inline-flex items-center gap-1.5 font-hero-sans text-[11.5px] text-[#f5f5f55c] select-none">
+        <span className="inline-flex items-center gap-1.5 font-hero-sans text-[11.5px] text-[#f5f5f58f] select-none">
           <svg
             className="w-3.5 h-3.5 opacity-70"
             viewBox="0 0 24 24"
