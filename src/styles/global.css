@@ -1186,19 +1186,10 @@ html.lenis body {
   vertical-align: top;
 }
 
+/* V2.2-RC2: the name is painted in its final font without motion. The rest
+   of the hero keeps its staggered entrance. */
 #root[data-prerendered="true"] .hero-word {
   display: inline-block;
-  animation: hero-word-rise 760ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
-  animation-delay: calc(40ms + var(--wi, 0) * 55ms);
-}
-
-@keyframes hero-word-rise {
-  from {
-    transform: translateY(calc(100% + 0.24em));
-  }
-  to {
-    transform: translateY(0);
-  }
 }
 
 #root[data-prerendered="true"] .hero-enter {
