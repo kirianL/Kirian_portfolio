@@ -16,6 +16,7 @@
         document.documentElement.classList.add("js", "dark");
         document.documentElement.style.colorScheme = "dark";
         document.documentElement.style.backgroundColor = "#0a0a0a";
+        try { history.scrollRestoration = "manual"; } catch (e) {}
         if (location.pathname === "/es" || location.pathname.startsWith("/es/")) document.documentElement.lang = "es";
       })();
     </script>

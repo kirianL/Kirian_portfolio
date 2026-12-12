@@ -32,6 +32,7 @@ const INITIAL_VISIBLE = 4;
 const STATS_CACHE_KEY = "opensource-stats-v1";
 
 function readCachedRepos(): OpenSourceRepo[] | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.sessionStorage.getItem(STATS_CACHE_KEY);
     if (!raw) return null;
@@ -52,11 +53,45 @@ function formatCount(count: number): string {
   return String(count);
 }
 
+// Server and first client render both use OPEN_SOURCE_REPOS; after hydration
+// the session cache seeds the snapshot. Fetch results publish through the same
+// store so remounts in the same session keep the freshest stats.
+let reposSnapshot: OpenSourceRepo[] = OPEN_SOURCE_REPOS;
+let cacheRead = false;
+const reposListeners = new Set<() => void>();
+
+function subscribeRepos(listener: () => void): () => void {
+  reposListeners.add(listener);
+  return () => reposListeners.delete(listener);
+}
+
+function getReposSnapshot(): OpenSourceRepo[] {
+  if (!cacheRead) {
+    cacheRead = true;
+    const cached = readCachedRepos();
+    if (cached) reposSnapshot = cached;
+  }
+  return reposSnapshot;
+}
+
+function getServerReposSnapshot(): OpenSourceRepo[] {
+  return OPEN_SOURCE_REPOS;
+}
+
+function publishRepos(next: OpenSourceRepo[]): void {
+  reposSnapshot = next;
+  reposListeners.forEach((listener) => listener());
+}
+
 export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
   const isEs = lang === "es";
   const [showAll, setShowAll] = React.useState(false);
-  const [repos, setRepos] = React.useState<OpenSourceRepo[]>(
-    () => readCachedRepos() ?? OPEN_SOURCE_REPOS,
+  // RC: first render must match the server fallback exactly; the store reads
+  // the sessionStorage cache only after hydration (server snapshot above).
+  const repos = React.useSyncExternalStore(
+    subscribeRepos,
+    getReposSnapshot,
+    getServerReposSnapshot,
   );
   const sectionRef = React.useRef<HTMLElement | null>(null);
   const [nearViewport, setNearViewport] = React.useState(false);
@@ -125,7 +160,7 @@ export default function OpenSourceSection({ lang }: OpenSourceSectionProps) {
       }),
     ).then((updated) => {
       if (cancelled) return;
-      setRepos(updated);
+      publishRepos(updated);
       try {
         window.sessionStorage.setItem(STATS_CACHE_KEY, JSON.stringify(updated));
       } catch {

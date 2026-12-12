@@ -22,8 +22,9 @@ import {
   getZonedWallClockMs,
 } from "@/lib/viewer-locale";
 import ArrowUpRightIcon from "@/components/ui/ArrowUpRightIcon";
-import { useLineReveal, useRiseIn } from "@/lib/reveal";
+import { isPrerenderedDocument, useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playPencilStroke, stopPencilStroke } from "@/lib/sound";
+import { useHydrated } from "@/lib/useHydrated";
 
 function getPencilStrokeDurationMs(mark?: string): number {
   if (mark === "underline") return 230;
@@ -547,6 +548,12 @@ export default function CentralHero({
   const gameIconBg = gameIconTheme.bg;
   const gameIconColor = gameIconTheme.color;
   const [bioOpen, setBioOpen] = useState(false);
+  // EXPERIMENT (SSG spike): portal mounts only after hydration commits, so
+  // server and first client render agree (portal target did not exist in SSR).
+  const portalReady = useHydrated();
+  // RC: on prerendered documents the CSS entrance owns the hero (first
+  // paint progressive). Deterministic on server and first client render.
+  const prerenderedMarkup = isPrerenderedDocument();
   const [hasOpenedGithub, setHasOpenedGithub] = useState(false);
 
   // Same choreography as Labs: the entrance always plays on every visit,
@@ -563,6 +570,7 @@ export default function CentralHero({
     stagger: 55,
     duration: 760,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   // The opening line ends in the company link, and kugiri restores a block by
   // replacing its markup, so this one rises whole instead of being split.
@@ -572,30 +580,35 @@ export default function CentralHero({
     distance: 12,
     duration: 720,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const pronunciationRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 200,
     distance: 8,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const tickerRef = useRiseIn<HTMLSpanElement>({
     start: "now",
     delay: 240,
     distance: 8,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const basedInRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 280,
     distance: 8,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const seeMoreRef = useRiseIn<HTMLButtonElement>({
     start: "now",
     delay: 390,
     distance: 8,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   // The first expanded line owns the Universidad Latina pencil word, so it
   // rises as a block when the panel opens instead of being split.
@@ -610,18 +623,21 @@ export default function CentralHero({
     delay: 430,
     distance: 10,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const githubRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 470,
     distance: 10,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const contactRef = useRiseIn<HTMLParagraphElement>({
     start: "now",
     delay: 510,
     distance: 10,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
   const ctaRef = useRiseIn<HTMLElement>({
     start: "now",
@@ -630,6 +646,7 @@ export default function CentralHero({
     selector: "a",
     stagger: 70,
     bypassSessionGate: true,
+    disabled: prerenderedMarkup,
   });
 
   const scopeRef = useRef<HTMLDivElement | null>(null);
@@ -816,23 +833,58 @@ export default function CentralHero({
       {/* Identity Block (Instrument Serif + Pronunciation + Vertical Role Ticker) */}
       <div className="flex flex-col items-start mb-6">
         <div className="flex flex-wrap items-baseline gap-x-2.5">
-          <h1 ref={nameRef} className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]">
-            {name}
+          <h1
+            ref={nameRef}
+            className="font-hero-serif tracking-[0.01em] select-none leading-[1.08]"
+            {...(prerenderedMarkup ? { "aria-label": name } : {})}
+          >
+            {prerenderedMarkup ? (
+              <>
+                {name
+                  .trim()
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .map((word, i, words) => (
+                    <React.Fragment key={i}>
+                      <span className="hero-word-mask" aria-hidden="true">
+                        <span
+                          className="hero-word"
+                          style={{ "--wi": i } as React.CSSProperties}
+                        >
+                          {word}
+                        </span>
+                      </span>
+                      {i < words.length - 1 ? " " : null}
+                    </React.Fragment>
+                  ))}
+              </>
+            ) : (
+              name
+            )}
           </h1>
           <span
             ref={pronunciationRef}
-            className="font-hero-sans text-[13px] font-normal text-[#f5f5f59e] tracking-[0.02em] select-none"
+            className="hero-enter font-hero-sans text-[13px] font-normal text-[#f5f5f59e] tracking-[0.02em] select-none"
+            style={{ "--hd": "200ms", "--hdist": "8px" } as React.CSSProperties}
             aria-hidden="true"
           >
             {pronunciation}
           </span>
         </div>
 
-        <span ref={tickerRef} className="inline-flex">
+        <span
+          ref={tickerRef}
+          className="hero-enter inline-flex"
+          style={{ "--hd": "240ms", "--hdist": "8px" } as React.CSSProperties}
+        >
           <RoleTicker roles={roles} />
         </span>
 
-        <p ref={basedInRef} className="mt-2 inline-flex items-center gap-1.5 font-hero-sans text-[13.5px] font-normal leading-normal tracking-normal text-[#f5f5f59e]">
+        <p
+          ref={basedInRef}
+          className="hero-enter mt-2 inline-flex items-center gap-1.5 font-hero-sans text-[13.5px] font-normal leading-normal tracking-normal text-[#f5f5f59e]"
+          style={{ "--hd": "280ms", "--hdist": "8px" } as React.CSSProperties}
+        >
           <span>{basedInPrefix}</span>
           <LazyFlag
             code="CR"
@@ -949,7 +1001,11 @@ export default function CentralHero({
 
       {/* Staggered Editorial Bio */}
       <div className="hero-editorial-bio flex flex-col gap-3.5 font-hero-sans">
-        <p ref={introRef}>
+        <p
+          ref={introRef}
+          className="hero-enter"
+          style={{ "--hd": "330ms", "--hdist": "12px" } as React.CSSProperties}
+        >
           {rolePrefix}{" "}
           <a
             href={companyUrl}
@@ -970,7 +1026,8 @@ export default function CentralHero({
             type="button"
             ref={seeMoreRef}
             id="bio-acc-toggle"
-            className="bio-acc-head"
+            className="bio-acc-head hero-enter"
+            style={{ "--hd": "390ms", "--hdist": "8px" } as React.CSSProperties}
             aria-expanded={bioOpen}
             aria-controls="bio-acc-panel"
             onClick={() => setBioOpen((open) => !open)}
@@ -1068,7 +1125,11 @@ export default function CentralHero({
           </div>
         </div>
 
-        <p ref={lifeRef}>
+        <p
+          ref={lifeRef}
+          className="hero-enter"
+          style={{ "--hd": "430ms", "--hdist": "10px" } as React.CSSProperties}
+        >
           {lifeLine.before}{" "}
           <span
             tabIndex={0}
@@ -1130,7 +1191,11 @@ export default function CentralHero({
           {lifeLine.after}
         </p>
 
-        <p ref={githubRef}>
+        <p
+          ref={githubRef}
+          className="hero-enter"
+          style={{ "--hd": "470ms", "--hdist": "10px" } as React.CSSProperties}
+        >
           {githubLine.before}{" "}
           <a
             href={githubLine.url}
@@ -1193,7 +1258,11 @@ export default function CentralHero({
           {githubLine.after}
         </p>
 
-        <p ref={contactRef} className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <p
+          ref={contactRef}
+          className="hero-enter flex flex-wrap items-center gap-1.5 pt-0.5"
+          style={{ "--hd": "510ms", "--hdist": "10px" } as React.CSSProperties}
+        >
           <span>{reachOutPrefix}</span>
           <RotatingContact
             lang={lang}
@@ -1208,7 +1277,12 @@ export default function CentralHero({
       </div>
 
       {/* Dual Pill Buttons */}
-      <nav ref={ctaRef} aria-label={navLabel} className="flex flex-wrap items-center gap-2.5 mt-6 sm:mt-7">
+      <nav
+        ref={ctaRef}
+        aria-label={navLabel}
+        className="hero-enter-cta flex flex-wrap items-center gap-2.5 mt-6 sm:mt-7"
+        style={{ "--hdist": "12px" } as React.CSSProperties}
+      >
         <PillButton variant="primary-light" href={ctaPrimaryHref}>
           <span>{ctaPrimaryLabel}</span>
           <ArrowUpRightIcon
@@ -1223,7 +1297,7 @@ export default function CentralHero({
       </nav>
     </div>
 
-    {typeof document !== "undefined" &&
+    {portalReady &&
       createPortal(
         <ULatinaNote
           ref={ulatinaNoteRef}

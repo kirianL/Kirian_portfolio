@@ -1174,6 +1174,69 @@ html.lenis body {
     color 200ms ease;
 }
 
+/* V2.2-RC: prerendered-Home entrance owned by CSS. Scoped to prerendered
+   documents only (#root[data-prerendered]); the clock starts at first paint
+   from HTML, before hydration, so content is never hidden after painting.
+   Delay/distance/duration mirror the JS choreography in CentralHero. */
+#root[data-prerendered="true"] .hero-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
+  vertical-align: top;
+}
+
+#root[data-prerendered="true"] .hero-word {
+  display: inline-block;
+  animation: hero-word-rise 760ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: calc(40ms + var(--wi, 0) * 55ms);
+}
+
+@keyframes hero-word-rise {
+  from {
+    transform: translateY(calc(100% + 0.24em));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+#root[data-prerendered="true"] .hero-enter {
+  animation: hero-block-rise 720ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: var(--hd, 0ms);
+}
+
+#root[data-prerendered="true"] .hero-enter-cta > * {
+  animation: hero-block-rise 720ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+#root[data-prerendered="true"] .hero-enter-cta > *:nth-child(1) {
+  animation-delay: 560ms;
+}
+
+#root[data-prerendered="true"] .hero-enter-cta > *:nth-child(2) {
+  animation-delay: 630ms;
+}
+
+@keyframes hero-block-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--hdist, 12px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root[data-prerendered="true"] .hero-word,
+  #root[data-prerendered="true"] .hero-enter,
+  #root[data-prerendered="true"] .hero-enter-cta > * {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .role-ticker-shell,
   .role-word-enter,

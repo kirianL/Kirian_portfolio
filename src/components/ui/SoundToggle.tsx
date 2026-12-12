@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   isSoundEnabled,
   playSound,
@@ -10,11 +10,20 @@ interface SoundToggleProps {
   lang?: "EN" | "ES";
 }
 
+/** Prerendered HTML always renders the enabled icon. */
+function getServerEnabled(): boolean {
+  return true;
+}
+
 /** Discreet speaker toggle shared by the hero top bar. */
 export default function SoundToggle({ lang = "EN" }: SoundToggleProps) {
-  const [enabled, setEnabled] = useState(() => isSoundEnabled());
-
-  useEffect(() => subscribeSound(setEnabled), []);
+  // RC: the server snapshot keeps the hydration render identical to the
+  // prerendered icon; the stored preference is read right after hydration.
+  const enabled = useSyncExternalStore(
+    subscribeSound,
+    isSoundEnabled,
+    getServerEnabled,
+  );
 
   const labels =
     lang === "ES"

@@ -1,11 +1,12 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "@/styles/global.css";
 import App from "@/App";
 import ErrorBoundary from "@/components/site/ErrorBoundary";
 
-createRoot(document.getElementById("root")!).render(
+const container = document.getElementById("root")!;
+const app = (
   <StrictMode>
     {/*
       React Router wraps every history update in `startTransition` by default,
@@ -19,5 +20,32 @@ createRoot(document.getElementById("root")!).render(
         <App />
       </ErrorBoundary>
     </BrowserRouter>
-  </StrictMode>,
+  </StrictMode>
 );
+
+// RC: hydrate only when this document was prerendered for the exact route
+// and locale being visited. Any other document (SPA fallback on routes the
+// prerender does not cover) mounts client-side exactly as the stable SPA.
+const prerenderRoute = container.dataset.prerenderedRoute;
+const routePath = prerenderRoute
+  ? prerenderRoute.replace(/\/+$/, "") || "/"
+  : null;
+const path = window.location.pathname.replace(/\/+$/, "") || "/";
+const locale = routePath === "/es" ? "es" : "en";
+const localeOk = document.documentElement.lang === locale;
+if (
+  prerenderRoute &&
+  container.hasChildNodes() &&
+  path === routePath &&
+  localeOk
+) {
+  hydrateRoot(container, app, {
+    onRecoverableError: (error) => {
+      console.error("[hydration]", error);
+    },
+  });
+} else {
+  container.removeAttribute("data-prerendered");
+  container.removeAttribute("data-prerendered-route");
+  createRoot(container).render(app);
+}

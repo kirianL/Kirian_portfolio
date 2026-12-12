@@ -202,9 +202,15 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
   }, []);
 
   useEffect(() => {
-    updateScrollButtons();
+    // RC: first measure after paint — arrow state settles one frame later,
+    // and hydration/commit no longer pays synchronous layout reads for a
+    // below-fold control. Resize tracking stays immediate.
+    const rafId = requestAnimationFrame(updateScrollButtons);
     window.addEventListener("resize", updateScrollButtons);
-    return () => window.removeEventListener("resize", updateScrollButtons);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", updateScrollButtons);
+    };
   }, [updateScrollButtons]);
 
   // Restore the horizontal offset during the commit. A shared-element flight
@@ -238,7 +244,14 @@ export default function SelectedWorkCarousel({ lang }: SelectedWorkCarouselProps
       carouselOffsets[lang] = el.scrollLeft;
     }
 
-    updateScrollButtons();
+    // RC: only the restore/flight path needs synchronous measurement during
+    // the commit (View Transition capture). Cold mounts defer one frame.
+    if (restored > 0 || flightCard) {
+      updateScrollButtons();
+    } else {
+      const rafId = requestAnimationFrame(updateScrollButtons);
+      return () => cancelAnimationFrame(rafId);
+    }
   }, [lang, updateScrollButtons]);
 
   const saveFrameRef = useRef(0);

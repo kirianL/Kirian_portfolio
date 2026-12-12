@@ -107,6 +107,10 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
 
   useEffect(() => {
     if (!sizerNode) return;
+    // RC: the copy-label width only matters once the footer is near the
+    // viewport; measuring during mount/hydration forces an offsetWidth
+    // layout read for a below-fold control. Width stays auto until then.
+    if (!footerNearViewport) return;
 
     const measure = () => {
       const next = Math.ceil(sizerNode.offsetWidth);
@@ -125,7 +129,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
     observer.observe(sizerNode);
 
     return () => observer.disconnect();
-  }, [sizerNode]);
+  }, [sizerNode, footerNearViewport]);
 
   useEffect(() => {
     const el = footerRef.current;
@@ -648,7 +652,7 @@ export default function SiteFooter({ lang, activeRoute }: SiteFooterProps) {
             </div>
 
             <div className="mt-5 font-mono text-[11px] text-[#f5f5f58f]">
-              <span>© {year} Kirian Luna</span>
+              <span suppressHydrationWarning>© {year} Kirian Luna</span>
             </div>
           </div>
         </div>

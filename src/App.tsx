@@ -13,6 +13,7 @@ import { readRememberedScroll, rememberScrollNow } from "@/lib/scrollMemory";
 import { markSessionNavigated } from "@/lib/reveal";
 import { isEditorialShellRoute } from "@/lib/viewTransition";
 import { setLenis } from "@/lib/lenis";
+import { useHydrated } from "@/lib/useHydrated";
 import { isSpanishPath } from "@/lib/localePath";
 import { capturePageview, initPostHogDeferred } from "@/lib/posthog";
 import RedDitherBanner from "@/components/hero/RedDitherBanner";
@@ -34,6 +35,10 @@ const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
  */
 const VercelBeacon = lazy(() => {
   const whenIdle = new Promise<void>((resolve) => {
+    if (typeof window === "undefined") {
+      resolve();
+      return;
+    }
     if (typeof window.requestIdleCallback === "function") {
       window.requestIdleCallback(() => resolve(), { timeout: 3000 });
     } else {
@@ -86,11 +91,19 @@ export default function App() {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname;
       markSessionNavigated();
+      // RC: the prerendered attribute only governs the initial document;
+      // drop it on first client navigation so later in-session returns to
+      // Home use the original JS reveal path (with its transition gate).
+      document.getElementById("root")?.removeAttribute("data-prerendered");
     }
   }, [pathname]);
   // Polite route announcements for screen-reader users: the title is read a
   // frame after commit so useDocumentMeta has already updated document.title.
   const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  // RC: telemetry beacon mounts only after hydration commits, so the server
+  // tree has no suspending boundary for it (no streaming segments in the
+  // prerendered HTML) and client first render matches exactly.
+  const beaconMounted = useHydrated();
   const hasAnnouncedRef = useRef(false);
   useEffect(() => {
     if (!hasAnnouncedRef.current) {
@@ -108,7 +121,7 @@ export default function App() {
       if (timerId) window.clearTimeout(timerId);
     };
   }, [pathname]);
-  if (routeAnim.path !== pathname) {
+  if (typeof window !== "undefined" && routeAnim.path !== pathname) {
     const isFlying =
       typeof document !== "undefined" &&
       document.documentElement.dataset.vt === "flying";
@@ -529,9 +542,11 @@ export default function App() {
         activeRoute={showHeroShell ? heroActiveTab : undefined}
       />
 
-      <Suspense fallback={null}>
-        <VercelBeacon />
-      </Suspense>
+      {beaconMounted && (
+        <Suspense fallback={null}>
+          <VercelBeacon />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -40,6 +40,32 @@ function prefersReducedMotion() {
   );
 }
 
+/**
+ * EXPERIMENT (V2.2 SSG spike): true when this document was prerendered and
+ * the current route is Home (`/` or `/es`). Prerendered copy is already
+ * painted from HTML, so reveals must never hide it again — they degrade to
+ * transform-only rises (no opacity gating, no text splitting).
+ */
+/**
+ * True on the server render path (prerender) and on a prerendered document.
+ * Used for deterministic markup branches that must match server output
+ * during hydration.
+ */
+export function isPrerenderedDocument(): boolean {
+  if (typeof document === "undefined") return true;
+  return document.getElementById("root")?.dataset.prerendered === "true";
+}
+
+export function isPrerenderedHomeRoute(): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  const root = document.getElementById("root");
+  if (!root?.dataset.prerendered) return false;
+  const path = window.location.pathname.replace(/\/+$/, "");
+  return path === "" || path === "/es";
+}
+
 /* --------------------------------------------------------------------------
    Batched splitting
    Every target mounted in the same frame is planned together, so the page
@@ -217,9 +243,15 @@ function revealBlocks(targets: HTMLElement[], opts: RiseOptions) {
   let disposed = false;
   let observer: IntersectionObserver | null = null;
 
+  const prerendered = isPrerenderedHomeRoute();
+
   // Keep the block out of the first paint. JS is mandatory for this SPA, so
-  // the style is always cleared again below (or on unmount).
-  for (const target of targets) target.style.opacity = "0";
+  // the style is always cleared again below (or on unmount). Prerendered
+  // Home copy is the exception: it is already painted from HTML, so it stays
+  // at full opacity and only rises.
+  if (!prerendered) {
+    for (const target of targets) target.style.opacity = "0";
+  }
 
   const play = () => {
     if (played || disposed) return;
@@ -230,10 +262,15 @@ function revealBlocks(targets: HTMLElement[], opts: RiseOptions) {
       target.style.removeProperty("opacity");
       animations.push(
         target.animate(
-          [
-            { opacity: 0, transform: `translateY(${distance}px)` },
-            { opacity: 1, transform: "none" },
-          ],
+          prerendered
+            ? [
+                { transform: `translateY(${distance}px)` },
+                { transform: "none" },
+              ]
+            : [
+                { opacity: 0, transform: `translateY(${distance}px)` },
+                { opacity: 1, transform: "none" },
+              ],
           {
             duration,
             delay: baseDelay + index * stagger,
@@ -285,6 +322,10 @@ export function useRiseIn<T extends HTMLElement = HTMLDivElement>(
     if (!el || opts.disabled || prefersReducedMotion()) return;
     if (isReturningFlight()) return;
     if (sessionNavigated && !opts.bypassSessionGate) return;
+    // RC: on prerendered Home the CSS entrance (scoped to
+    // [data-prerendered]) owns start="now" blocks from first paint; JS
+    // reveals must not hide or re-split them after hydration.
+    if ((opts.start ?? "view") === "now" && isPrerenderedHomeRoute()) return;
 
     const targets = opts.selector
       ? Array.from(el.querySelectorAll<HTMLElement>(opts.selector))
@@ -332,10 +373,13 @@ export function useLineReveal<T extends HTMLElement = HTMLDivElement>(
     if (!el || opts.disabled || prefersReducedMotion()) return;
     if (isReturningFlight()) return;
     if (sessionNavigated && !opts.bypassSessionGate) return;
+    // RC: prerendered Home start="now" blocks (h1 mask, hero copy) are owned
+    // by the CSS entrance; never split or hide them after hydration.
+    if ((opts.start ?? "view") === "now" && isPrerenderedHomeRoute()) return;
 
     // A block with live children is React's, not ours: give it the block rise
     // rather than trading its nodes for a nicer split.
-    if (el.firstElementChild) {
+    if (el.firstElementChild || isPrerenderedHomeRoute()) {
       return revealBlocks([el], {
         start: opts.start,
         delay: opts.delay ?? 0,
