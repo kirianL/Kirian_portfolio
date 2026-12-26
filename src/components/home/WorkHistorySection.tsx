@@ -2,8 +2,44 @@ import * as React from "react";
 import { EXPERIENCE_LIST } from "@/data/experience";
 import { useLineReveal, useRiseIn } from "@/lib/reveal";
 import { playSound } from "@/lib/sound";
+import { usePrefersReducedMotion } from "@/lib/usePrefersReducedMotion";
 import umpLogo from "@/assets/Logos/UMP.svg";
 import sorinLabsLogo from "@/assets/Logos/SorinLabs/LogoBlanco.svg";
+
+const EXPAND_MS = 280;
+/** Cap a late frame so a hitch pauses the tween instead of skipping to the end. */
+const EXPAND_FRAME_MS = 32;
+
+/**
+ * Standard UI ease, cubic-bezier(0.4, 0, 0.2, 1). The previous
+ * cubic-bezier(0.22, 1, 0.36, 1) spent most of a 219px collapse in the first
+ * few frames, which read as a jump even when the height was interpolating.
+ */
+function expandEase(x: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const x1 = 0.4;
+  const y1 = 0;
+  const x2 = 0.2;
+  const y2 = 1;
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  const sampleX = (t: number) => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t: number) => ((ay * t + by) * t + cy) * t;
+  const sampleDX = (t: number) => (3 * ax * t + 2 * bx) * t + cx;
+  let t = x;
+  for (let i = 0; i < 6; i++) {
+    const dx = sampleX(t) - x;
+    const d = sampleDX(t);
+    if (Math.abs(dx) < 1e-5 || Math.abs(d) < 1e-5) break;
+    t -= dx / d;
+  }
+  return sampleY(t);
+}
 
 interface WorkHistorySectionProps {
   lang: "en" | "es";
@@ -37,6 +73,132 @@ function LogoSlot({ name }: { name: string }) {
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Pixel-height disclosure. WebKit does not interpolate `grid-template-rows`
+ * or a CSS `height` tween on close, so the tags and the rows below snap.
+ * Measuring the inner block and writing height on each animation frame keeps
+ * the clip, the stack, and the timeline connector on the same clock.
+ * `inert` stays off until the collapse finishes: WebKit drops intermediate
+ * frames of an inert subtree.
+ */
+function ExperienceExpand({
+  open,
+  id,
+  children,
+}: {
+  open: boolean;
+  id: string;
+  children: React.ReactNode;
+}) {
+  const outerRef = React.useRef<HTMLDivElement>(null);
+  const innerRef = React.useRef<HTMLDivElement>(null);
+  const rafRef = React.useRef(0);
+  const targetRef = React.useRef(0);
+  const reducedMotion = usePrefersReducedMotion();
+  const [seenOpen, setSeenOpen] = React.useState(open);
+  const [phase, setPhase] = React.useState<"open" | "closed" | "opening" | "closing">(
+    open ? "open" : "closed",
+  );
+
+  // Adjust during render so the first collapsed paint is still "closing".
+  // `inert` on that paint makes WebKit skip the collapse frames.
+  if (open !== seenOpen) {
+    setSeenOpen(open);
+    if (reducedMotion) setPhase(open ? "open" : "closed");
+    else setPhase(open ? "opening" : "closing");
+  }
+
+  React.useLayoutEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+
+    cancelAnimationFrame(rafRef.current);
+
+    if (phase === "open" || phase === "closed") {
+      outer.style.height = phase === "open" ? "auto" : "0px";
+      return;
+    }
+
+    const opening = phase === "opening";
+    const measured = outer.getBoundingClientRect().height;
+    const contentHeight = inner.scrollHeight;
+    // Opening adds `is-open`, and that rule sets height to auto, so a fresh
+    // measure can already be the full panel. Start from the collapsed size
+    // unless a close was interrupted mid-way. Closing drops `is-open`, so CSS
+    // may already read 0; restore the live content height before the tween.
+    const from = opening
+      ? measured > 0.5 && measured < contentHeight - 1
+        ? measured
+        : 0
+      : measured > 0.5
+        ? measured
+        : contentHeight;
+    targetRef.current = opening ? contentHeight : 0;
+    outer.style.height = `${from}px`;
+
+    let elapsed = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(EXPAND_FRAME_MS, Math.max(0, now - last));
+      last = now;
+      elapsed += dt;
+      const t = Math.min(1, elapsed / EXPAND_MS);
+      const to = targetRef.current;
+      const height = from + (to - from) * expandEase(t);
+      outer.style.height = `${height}px`;
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+        return;
+      }
+      outer.style.height = opening ? "auto" : "0px";
+      setPhase(opening ? "open" : "closed");
+    };
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+    };
+  }, [phase]);
+
+  React.useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner || !open) return;
+
+    let last = inner.scrollHeight;
+    const observer = new ResizeObserver(() => {
+      const next = inner.scrollHeight;
+      if (next === last) return;
+      last = next;
+      // Retarget an in-flight open if the copy reflows. A settled panel is
+      // `auto` and already follows the content.
+      if (outer.style.height !== "auto" && outer.style.height !== "") {
+        targetRef.current = next;
+      }
+    });
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [open]);
+
+  const collapsed = phase === "closed";
+
+  return (
+    <div
+      ref={outerRef}
+      id={id}
+      role="region"
+      aria-hidden={collapsed}
+      inert={collapsed}
+      className={`work-history-expand${open ? " is-open" : ""}`}
+    >
+      <div ref={innerRef} className="work-history-expand-inner">
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -135,8 +297,10 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
                       aria-expanded={isOpen}
                       aria-controls={panelId}
                       onClick={() => {
-                        playSound("tick");
                         setExpandedIndex(isOpen ? null : i);
+                        // Let the height tween schedule its first frame before
+                        // the click tick touches the audio graph.
+                        requestAnimationFrame(() => playSound("tick"));
                       }}
                       className="w-full min-h-[36px] flex items-center justify-between gap-3 text-left group cursor-pointer rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1c5ad]"
                     >
@@ -151,32 +315,24 @@ export default function WorkHistorySection({ lang }: WorkHistorySectionProps) {
                       <ExpandToggleGlyph open={isOpen} />
                     </button>
 
-                    <div
-                      id={panelId}
-                      role="region"
-                      aria-hidden={!isOpen}
-                      inert={!isOpen}
-                      className={`work-history-expand${isOpen ? " is-open" : ""}`}
-                    >
-                      <div className="work-history-expand-inner">
-                        <ul className="work-history-expand-list-inner list-disc pl-4 space-y-2 pt-3 pb-1 font-hero-sans text-[13px] leading-[1.6] text-[#f5f5f59e] marker:text-[#f5f5f540]">
-                          {exp.shortImprovements.map((imp, j) => {
-                            const colonIdx = imp.indexOf(": ");
-                            if (colonIdx > 0) {
-                              const lead = imp.slice(0, colonIdx + 1);
-                              const rest = imp.slice(colonIdx + 2);
-                              return (
-                                <li key={j}>
-                                  <strong className="font-medium text-[#f5f5f5]">{lead}</strong>{" "}
-                                  {rest}
-                                </li>
-                              );
-                            }
-                            return <li key={j}>{imp}</li>;
-                          })}
-                        </ul>
-                      </div>
-                    </div>
+                    <ExperienceExpand open={isOpen} id={panelId}>
+                      <ul className="work-history-expand-list-inner list-disc pl-4 space-y-2 pt-3 pb-1 font-hero-sans text-[13px] leading-[1.6] text-[#f5f5f59e] marker:text-[#f5f5f540]">
+                        {exp.shortImprovements.map((imp, j) => {
+                          const colonIdx = imp.indexOf(": ");
+                          if (colonIdx > 0) {
+                            const lead = imp.slice(0, colonIdx + 1);
+                            const rest = imp.slice(colonIdx + 2);
+                            return (
+                              <li key={j}>
+                                <strong className="font-medium text-[#f5f5f5]">{lead}</strong>{" "}
+                                {rest}
+                              </li>
+                            );
+                          }
+                          return <li key={j}>{imp}</li>;
+                        })}
+                      </ul>
+                    </ExperienceExpand>
 
                     <div className="mt-3 flex flex-wrap gap-2">
                       {exp.stack.map((tool, j) => (
